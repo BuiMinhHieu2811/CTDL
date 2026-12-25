@@ -8,7 +8,7 @@ New-Item -ItemType Directory -Force $obj | Out-Null
 # Buoc 1: bien dich tung file .cpp thanh file .o (4 file cung luc)
 Write-Host "[1/2] Bien dich cac file .cpp ..."
 $files = Get-ChildItem $cpp -Recurse -Filter *.cpp
-$include = "heap", "graph", "mst", "app" | ForEach-Object { "-I `"$cpp\$_\include`"" }   # noi chua cac file .h
+$include = "heap", "mst", "graph", "compare", "extra", "app" | ForEach-Object { "-I `"$cpp\$_\include`"" }   # noi chua cac file .h
 $running = @()
 foreach ($f in $files) {
     while (@($running | Where-Object { -not $_.HasExited }).Count -ge 4) { Start-Sleep -Milliseconds 50 }

@@ -108,22 +108,26 @@ Cho đồ thị vô hướng liên thông $G = (V, E, w)$ với trọng số c�
 
 ### 2.2.1. Cài đặt các thao tác cốt lõi của đống nhị thức
 
-Mỗi nút trong chương trình C++ được khai báo đúng theo cấu trúc *con trái – anh em phải*:
+Trong chương trình C++, mỗi thao tác được viết thành một hàm riêng, tên hàm dùng dấu gạch dưới thay cho dấu gạch nối (ví dụ `BINOMIAL_HEAP_UNION`). Mỗi nút được khai báo theo cấu trúc *con trái – anh em phải*, còn đống chỉ gồm con trỏ tới gốc đầu tiên:
 
 ```cpp
 struct BinomialNode {
     double key;                        // Khoa uu tien (trong so canh)
     int id;                            // Ma drone hoac so thu tu canh
     int degree = 0;                    // Bac cua nut (so con truc tiep)
-    BinomialNode* p = nullptr;         // Con tro cha
-    BinomialNode* child = nullptr;     // Con tro con trai nhat
-    BinomialNode* sibling = nullptr;   // Con tro anh em ben phai
+    BinomialNode* p = NIL;             // Con tro cha
+    BinomialNode* child = NIL;         // Con tro con trai nhat
+    BinomialNode* sibling = NIL;       // Con tro anh em ben phai
+};
+
+struct BinomialHeap {
+    BinomialNode* head = NIL;          // head[H]: goc dau tien trong danh sach goc
 };
 ```
 
 Các thao tác trên đống nhị thức $H$ gồm:
 
-1. **Tạo đống rỗng — `MAKE-BINOMIAL-HEAP()` ($\Theta(1)$):** Tạo đối tượng $H$ với `head[H] = NIL`, kích thước bằng `0`.
+1. **Tạo đống rỗng — `MAKE-BINOMIAL-HEAP()` ($\Theta(1)$):** Tạo và trả về đống rỗng $H$ với `head[H] = NIL`.
 
 2. **Tìm phần tử nhỏ nhất — `BINOMIAL-HEAP-MINIMUM(H)` ($O(\lg n)$):**
    Duyệt dọc danh sách gốc bắt đầu từ `head[H]` theo con trỏ `sibling` để tìm gốc có khóa nhỏ nhất. Vì danh sách có tối đa $\lfloor \lg_2 n \rfloor + 1$ gốc, thao tác mất $O(\lg n)$.
@@ -147,7 +151,7 @@ Các thao tác trên đống nhị thức $H$ gồm:
    - **Trường hợp 3 (hai cây cùng bậc và `key[x] <= key[next_x]`):** Gỡ `next_x` khỏi danh sách gốc và liên kết `BINOMIAL-LINK(next_x, x)` để `x` trở thành gốc cây $B_{k+1}$.
    - **Trường hợp 4 (hai cây cùng bậc và `key[x] > key[next_x]`):** Gỡ `x` khỏi danh sách gốc (cập nhật `head[H]` hoặc `sibling[prev_x]`), liên kết `BINOMIAL-LINK(x, next_x)` và chuyển `x ← next_x`.
 
-   Do vòng lặp chạy tối đa $O(\lg n)$ lần và mỗi lần tốn $O(1)$, tổng thời gian chạy của `UNION` là **$O(\lg n)$**.
+   Do vòng lặp chạy tối đa $O(\lg n)$ lần và mỗi lần tốn $O(1)$, tổng thời gian chạy của `UNION` là **$O(\lg n)$**. Hàm `BINOMIAL_HEAP_UNION(H1, H2)` trong chương trình trả về một đống mới $H$; hai đống $H_1, H_2$ bị hủy (`head` của chúng được đặt về `NIL`) vì mọi nút đã chuyển sang $H$.
 
 6. **Chèn một nút — `BINOMIAL-HEAP-INSERT(H, x)` ($O(\lg n)$):**
    Khởi tạo đống tạm $H'$ chỉ gồm một nút $x$ (bậc $0$), rồi gọi `H ← BINOMIAL-HEAP-UNION(H, H')`. Vì `UNION` duyệt hết danh sách gốc nên mỗi lần chèn tốn $O(\lg n)$.
@@ -162,9 +166,9 @@ Các thao tác trên đống nhị thức $H$ gồm:
    Gán `key[x] ← k`, sau đó lặp việc so sánh nút hiện tại `y` với cha `z = p[y]`; nếu `key[y] < key[z]` thì đổi chỗ hai nút để đưa khóa nhỏ lên trên (vì độ sâu tối đa của cây là $\lfloor \lg_2 n \rfloor$, vòng lặp chạy tối đa $\lfloor \lg_2 n \rfloor$ lần).
    *Điểm cài đặt quan trọng:* Khi đổi chỗ khóa `key[y] ↔ key[z]` và mã drone `id[y] ↔ id[z]`, chương trình **phải cập nhật đồng thời mảng ánh xạ vị trí**:
    ```cpp
-   std::swap(y->key, z->key);
-   std::swap(y->id, z->id);
-   node_ptr[y->id] = y;
+   std::swap(y->key, z->key);      // doi khoa
+   std::swap(y->id, z->id);        // doi thong tin phu
+   node_ptr[y->id] = y;            // ghi lai vi tri moi
    node_ptr[z->id] = z;
    ```
    Nhờ đó, mọi lệnh giảm khóa về sau luôn tìm đúng địa chỉ nút chứa drone tương ứng chỉ trong $O(1)$.

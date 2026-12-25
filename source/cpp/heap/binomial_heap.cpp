@@ -1,177 +1,189 @@
-// ĐỐNG NHỊ THỨC - nội dung các thao tác, viết theo mã giả trong Lecture 9.
+// ĐỐNG NHỊ THỨC - số ở cuối dòng là số dòng của mã giả trong slide.
 
 #include "binomial_heap.h"
 
+#include <stdexcept>
 #include <utility>
 
-// n > 0: mã số nằm trong 0..n-1 và cần dùng DECREASE-KEY.  n = 0: không cần.
-BinomialHeap::BinomialHeap(int n) : node_ptr(n, nullptr) {}
+#include "op_count.h"
 
-BinomialHeap::~BinomialHeap() { deleteTrees(head); }
-
-bool BinomialHeap::empty() const { return head == nullptr; }
-
-// MINIMUM - O(lg n): phần tử nhỏ nhất chắc chắn là một trong các gốc
-BinomialNode* BinomialHeap::minimum() const {
-    BinomialNode* min = head;
-    for (BinomialNode* x = head; x != nullptr; x = x->sibling) {
-        if (x->key < min->key) min = x;
-    }
-    return min;
+BinomialHeap MAKE_BINOMIAL_HEAP() {
+    BinomialHeap H;
+    H.head = NIL;
+    return H;
 }
 
-// INSERT - O(lg n): coi phần tử mới là một đống chỉ có một cây B0, rồi hợp nhất
-void BinomialHeap::insert(double key, int id) {
-    count.inserts++;
-    BinomialNode* x = new BinomialNode(key, id);
-    remember(x);
-    uniteRoots(x);
-}
-
-// UNION - O(lg n): gộp đống other vào đống này, sau đó other rỗng
-void BinomialHeap::unite(BinomialHeap& other) {
-    uniteRoots(other.head);
-    other.head = nullptr;
-}
-
-// EXTRACT-MIN - O(lg n)
-Item BinomialHeap::extractMin() {
-    count.extract_mins++;
-
-    // Bước 1: tìm gốc nhỏ nhất, nhớ cả gốc đứng ngay trước nó
-    BinomialNode* min = head;
-    BinomialNode* before_min = nullptr;
-    for (BinomialNode* x = head; x->sibling != nullptr; x = x->sibling) {
-        count.comparisons++;
-        if (x->sibling->key < min->key) {
-            min = x->sibling;
-            before_min = x;
+// Gốc nhỏ nhất trong danh sách các gốc chính là nút nhỏ nhất của đống
+BinomialNode* BINOMIAL_HEAP_MINIMUM(const BinomialHeap& H) {
+    BinomialNode* y = NIL;                  // 1
+    BinomialNode* x = H.head;               // 2
+    double min = INF;                       // 3
+    while (x != NIL) {                      // 4
+        if (less(x->key, min)) {            // 5
+            min = x->key;                   // 6
+            y = x;                          // 7
         }
+        x = x->sibling;                     // 8
     }
-
-    // Bước 2: gỡ cây đó khỏi danh sách gốc
-    if (before_min == nullptr) head = min->sibling;
-    else before_min->sibling = min->sibling;
-
-    // Bước 3: các con của min đang có bậc GIẢM dần (k-1, ..., 1, 0).
-    //         Đảo ngược lại thành TĂNG dần thì được một đống nhị thức hợp lệ.
-    BinomialNode* reversed = nullptr;
-    for (BinomialNode* c = min->child; c != nullptr;) {
-        BinomialNode* next = c->sibling;
-        c->p = nullptr;
-        c->sibling = reversed;
-        reversed = c;
-        c = next;
-    }
-
-    // Bước 4: hợp nhất các con trở lại đống
-    if (reversed != nullptr) uniteRoots(reversed);
-
-    Item result = {min->key, min->id};
-    if (!node_ptr.empty()) node_ptr[min->id] = nullptr;
-    delete min;
-    return result;
+    return y;                               // 9
 }
 
-// DECREASE-KEY - O(lg n): giảm khóa rồi cho phần tử nổi dần lên phía gốc
-void BinomialHeap::decreaseKey(int id, double new_key) {
-    count.decrease_keys++;
-    BinomialNode* y = node_ptr[id];
-    y->key = new_key;
-    while (y->p != nullptr) {
-        BinomialNode* z = y->p;
-        count.comparisons++;
-        if (y->key >= z->key) break;   // cha đã nhỏ hơn: dừng
-
-        count.key_swaps++;
-        std::swap(y->key, z->key);
-        std::swap(y->id, z->id);
-        remember(y);                   // hai phần tử vừa đổi chỗ,
-        remember(z);                   // phải ghi lại vị trí mới của cả hai
-        y = z;
-    }
+// Gắn cây gốc y làm con trái nhất của z: hai cây B(k-1) thành một cây B(k)
+void BINOMIAL_LINK(BinomialNode* y, BinomialNode* z) {
+    y->p = z;                               // 1
+    y->sibling = z->child;                  // 2
+    z->child = y;                           // 3
+    z->degree = z->degree + 1;              // 4
+    op.links++;
 }
 
-// DELETE - O(lg n): giảm khóa xuống âm vô cùng cho nổi lên gốc, rồi rút ra
-void BinomialHeap::remove(int id) {
-    decreaseKey(id, -INF);
-    extractMin();
-}
+// Trộn hai danh sách gốc thành một danh sách có bậc tăng dần, giống bước trộn của Merge Sort.
+// (Slide chỉ mô tả bằng lời, không có mã giả.)
+BinomialNode* BINOMIAL_HEAP_MERGE(BinomialHeap& H1, BinomialHeap& H2) {
+    BinomialNode* a = H1.head;
+    BinomialNode* b = H2.head;
+    if (a == NIL) return b;
+    if (b == NIL) return a;
 
-void BinomialHeap::remember(BinomialNode* x) {
-    if (!node_ptr.empty()) node_ptr[x->id] = x;
-}
-
-// BINOMIAL-LINK - O(1): gắn cây gốc y làm con trái nhất của z.
-// Hai cây bậc k ghép lại thành một cây bậc k + 1.
-void BinomialHeap::link(BinomialNode* y, BinomialNode* z) {
-    count.links++;
-    y->p = z;
-    y->sibling = z->child;
-    z->child = y;
-    z->degree++;
-}
-
-// BINOMIAL-HEAP-MERGE - O(lg n): trộn hai danh sách gốc theo bậc tăng dần
-// (giống bước trộn của Merge Sort)
-BinomialNode* BinomialHeap::merge(BinomialNode* a, BinomialNode* b) {
-    if (a == nullptr) return b;
-    if (b == nullptr) return a;
-    if (a->degree <= b->degree) {
-        a->sibling = merge(a->sibling, b);
-        return a;
-    }
-    b->sibling = merge(a, b->sibling);
-    return b;
-}
-
-// BINOMIAL-HEAP-UNION - O(lg n): giống cộng hai số nhị phân có nhớ.
-// Sau khi trộn, hai cây cùng bậc đứng cạnh nhau sẽ được ghép thành cây bậc lớn hơn.
-void BinomialHeap::uniteRoots(BinomialNode* other) {
-    count.unions++;
-    head = merge(head, other);
-    if (head == nullptr) return;
-
-    BinomialNode* prev = nullptr;
-    BinomialNode* x = head;
-    BinomialNode* next = x->sibling;
-    int roots = 1;
-
-    while (next != nullptr) {
-        count.union_steps++;
-        bool different_degree = (x->degree != next->degree);
-        bool three_in_a_row = (next->sibling != nullptr && next->sibling->degree == x->degree);
-
-        if (different_degree || three_in_a_row) {
-            // Trường hợp 1: hai cây khác bậc              -> bước tiếp
-            // Trường hợp 2: ba cây liên tiếp cùng bậc     -> bước tiếp, lượt sau ghép hai cây sau
-            prev = x;
-            x = next;
-            roots++;
+    BinomialNode* first = NIL;              // đầu danh sách kết quả
+    BinomialNode* last = NIL;               // cuối danh sách kết quả
+    while (a != NIL && b != NIL) {
+        BinomialNode* smaller;              // lấy gốc có bậc nhỏ hơn
+        if (a->degree <= b->degree) {
+            smaller = a;
+            a = a->sibling;
         } else {
-            count.comparisons++;
-            if (x->key <= next->key) {
-                // Trường hợp 3: gốc x nhỏ hơn -> next trở thành con của x
-                x->sibling = next->sibling;
-                link(next, x);
-            } else {
-                // Trường hợp 4: gốc next nhỏ hơn -> x trở thành con của next
-                if (prev == nullptr) head = next;
-                else prev->sibling = next;
-                link(x, next);
-                x = next;
-            }
+            smaller = b;
+            b = b->sibling;
         }
-        next = x->sibling;
+        if (first == NIL) first = smaller;  // rồi nối vào cuối danh sách kết quả
+        else last->sibling = smaller;
+        last = smaller;
     }
-    if (roots > count.max_roots) count.max_roots = roots;
+    last->sibling = (a != NIL) ? a : b;     // nối phần còn thừa
+    return first;
 }
 
-void BinomialHeap::deleteTrees(BinomialNode* x) {
-    while (x != nullptr) {
+// Tạo và trả về đống mới H chứa mọi nút của H1 và H2. H1 và H2 bị hủy.
+BinomialHeap BINOMIAL_HEAP_UNION(BinomialHeap& H1, BinomialHeap& H2) {
+    op.unions++;
+    BinomialHeap H = MAKE_BINOMIAL_HEAP();                          // 1
+    H.head = BINOMIAL_HEAP_MERGE(H1, H2);                           // 2
+    H1.head = NIL;                                                  // 3  giải phóng H1 và H2:
+    H2.head = NIL;                                                  //    các nút đã chuyển hết sang H
+    if (H.head == NIL)                                              // 4
+        return H;                                                   // 5
+    BinomialNode* prev_x = NIL;                                     // 6
+    BinomialNode* x = H.head;                                       // 7
+    BinomialNode* next_x = x->sibling;                              // 8
+    while (next_x != NIL) {                                         // 9
+        op.union_steps++;
+        if (x->degree != next_x->degree ||                          // 10
+            (next_x->sibling != NIL && next_x->sibling->degree == x->degree)) {
+            prev_x = x;                                             // 11  trường hợp 1 và 2
+            x = next_x;                                             // 12
+        } else if (lessOrEqual(x->key, next_x->key)) {              // 13
+            x->sibling = next_x->sibling;                           // 14  trường hợp 3
+            BINOMIAL_LINK(next_x, x);                               // 15
+        } else {
+            if (prev_x == NIL)                                      // 16  trường hợp 4
+                H.head = next_x;                                    // 17
+            else
+                prev_x->sibling = next_x;                           // 18
+            BINOMIAL_LINK(x, next_x);                               // 19
+            x = next_x;                                             // 20
+        }
+        next_x = x->sibling;                                        // 21
+    }
+    return H;                                                       // 22
+}
+
+void BINOMIAL_HEAP_INSERT(BinomialHeap& H, BinomialNode* x) {
+    op.inserts++;
+    BinomialHeap H1 = MAKE_BINOMIAL_HEAP();     // 1   (H1 là H' trong slide)
+    x->p = NIL;                                 // 2
+    x->child = NIL;                             // 3
+    x->sibling = NIL;                           // 4
+    x->degree = 0;                              // 5
+    H1.head = x;                                // 6
+    H = BINOMIAL_HEAP_UNION(H, H1);             // 7
+}
+
+BinomialNode* BINOMIAL_HEAP_EXTRACT_MIN(BinomialHeap& H) {
+    op.extract_mins++;
+
+    // 1: tìm gốc x có khóa nhỏ nhất, đem x ra khỏi danh sách các gốc của H
+    BinomialNode* x = H.head;
+    BinomialNode* prev_x = NIL;                 // gốc đứng ngay trước x
+    for (BinomialNode* y = H.head; y->sibling != NIL; y = y->sibling) {
+        if (less(y->sibling->key, x->key)) {
+            prev_x = y;
+            x = y->sibling;
+        }
+    }
+    if (prev_x == NIL) H.head = x->sibling;
+    else prev_x->sibling = x->sibling;
+
+    // 2
+    BinomialHeap H1 = MAKE_BINOMIAL_HEAP();     // (H1 là H' trong slide)
+
+    // 3: đảo ngược thứ tự các con của x (bậc đang giảm dần thành tăng dần), gắn vào head[H']
+    BinomialNode* c = x->child;
+    while (c != NIL) {
+        BinomialNode* next_c = c->sibling;
+        c->p = NIL;
+        c->sibling = H1.head;
+        H1.head = c;
+        c = next_c;
+    }
+
+    H = BINOMIAL_HEAP_UNION(H, H1);             // 4
+    return x;                                   // 5
+}
+
+void BINOMIAL_HEAP_DECREASE_KEY(BinomialHeap& /*H*/, BinomialNode* x, double k,
+                                std::vector<BinomialNode*>& node_ptr) {
+    op.decrease_keys++;
+    if (k > x->key)                                                 // 1
+        throw std::invalid_argument("khoa moi lon hon khoa hien thoi");   // 2
+    x->key = k;                                                     // 3
+    BinomialNode* y = x;                                            // 4
+    BinomialNode* z = y->p;                                         // 5
+    while (z != NIL && less(y->key, z->key)) {                      // 6
+        std::swap(y->key, z->key);                                  // 7
+        std::swap(y->id, z->id);                                    // 8  thông tin phụ cũng đổi chỗ
+        node_ptr[y->id] = y;                                        //    và ghi lại vị trí mới
+        node_ptr[z->id] = z;
+        op.key_swaps++;
+        y = z;                                                      // 9
+        z = y->p;                                                   // 10
+    }
+}
+
+void BINOMIAL_HEAP_DELETE(BinomialHeap& H, BinomialNode* x, std::vector<BinomialNode*>& node_ptr) {
+    BINOMIAL_HEAP_DECREASE_KEY(H, x, -INF, node_ptr);               // 1
+    delete BINOMIAL_HEAP_EXTRACT_MIN(H);                            // 2
+}
+
+// ----- Phần tự thêm -----
+
+BinomialNode* newNode(double key, int id) {
+    BinomialNode* x = new BinomialNode;
+    x->key = key;
+    x->id = id;
+    return x;
+}
+
+static void freeTree(BinomialNode* x) {         // xóa x, các con cháu và các anh em bên phải
+    while (x != NIL) {
         BinomialNode* next = x->sibling;
-        deleteTrees(x->child);
+        freeTree(x->child);
         delete x;
         x = next;
     }
+}
+
+void freeHeap(BinomialHeap& H) {
+    freeTree(H.head);
+    H.head = NIL;
 }

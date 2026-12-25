@@ -30,7 +30,7 @@
     - **Trường hợp nhiễu sóng thay đổi trọng số cạnh:** Minh họa cập nhật bằng `DECREASE-KEY`.
 
 ### Sáng tạo 4: Tối ưu Cấu trúc `Min-Cached Binomial Heap` & Công cụ Trực quan hóa kép (3D Swarm + Live Binomial Forest)
-- **Cải tiến CTDL:** Binomial Heap chuẩn (Slide 19) tốn $O(\lg n)$ cho `MINIMUM` vì phải duyệt tối đa $\lfloor \lg n \rfloor + 1$ gốc. Ta cài đặt thêm phiên bản cải tiến **`Min-Cached Binomial Heap`** duy trì con trỏ `min_node`, đưa `MINIMUM` về **$O(1)$** và đánh giá thực nghiệm sự đánh đổi (overhead cập nhật con trỏ khi `DECREASE-KEY`/`UNION` vs lợi ích khi truy vấn `MINIMUM`).
+- **Cải tiến CTDL:** Binomial Heap chuẩn (Slide 19) tốn $O(\lg n)$ cho `MINIMUM` vì phải duyệt tối đa $\lfloor \lg n \rfloor + 1$ gốc. Ta cài đặt thêm phiên bản cải tiến **`Min-Cached Binomial Heap`** duy trì con trỏ `min`, đưa `MINIMUM` về **$O(1)$** và đánh giá thực nghiệm sự đánh đổi (overhead cập nhật con trỏ khi `DECREASE-KEY`/`UNION` vs lợi ích khi truy vấn `MINIMUM`).
 - **Sáng tạo về công cụ trực quan & sư phạm:** Ứng dụng không chỉ vẽ kết quả 3D của hàng nghìn drone, mà còn có **chế độ soi cấu trúc nội tại (Binomial Forest Inspector)** hiển thị trực tiếp các cây $B_0, B_1, B_2, \dots$ thay đổi từng bước song song với quá trình mở rộng cây khung trên không gian 3D — giúp kiểm chứng trực quan từng thao tác `LINK`, `UNION`, `EXTRACT-MIN`, `DECREASE-KEY`.
 
 ---
@@ -42,8 +42,8 @@ Dưới đây là 13 câu hỏi khó mà giảng viên môn *CTDL & Thuật toá
 1. **Câu 1: Trong thuật toán Prim thuần từ 1 đỉnh gốc, Binomial Heap và Binary Heap cùng có độ phức tạp $O((|V|+|E|)\lg|V|)$, thậm chí thực nghiệm Binary Heap còn nhanh hơn một chút. Vậy tại sao nhóm lại chọn Binomial Heap?**
    - *Hướng trả lời:* Thừa nhận trung thực kết quả thực nghiệm (Binary Heap lợi thế cache mảng trong Prim thuần), đồng thời chỉ rõ 2 lý do khoa học:
      1. Binomial Heap cho **đảm bảo worst-case $O(\lg n)$ trên mọi thao tác**, kể cả `UNION`, và cần ít phép so sánh khóa hơn (Prim $N = 10.000$: `238.539` so với `342.591`).
-     2. Trong bài toán **Drone Swarm quy mô lớn**, các tiểu đội drone thường hoạt động/cất cánh theo cụm rồi hợp nhất (`UNION`), hoặc dùng thuật toán `MST-Mergeable-Heap` (Slide 38) — lúc này `UNION` của Binomial Heap đạt $O(\lg n)$ so với $\Theta(n)$ của Binary Heap: Thí nghiệm 3A nhanh hơn `206 lần`.
-   - *Phải nói rõ nếu bị hỏi tiếp:* con số `206 lần` là của riêng phép `UNION`, so với Binary Heap dựng lại mảng (nếu Binary Heap chèn từng phần tử cụm nhỏ sang cụm lớn thì chỉ còn khoảng 10–14 lần, đo thử ngoài báo cáo). Trên MST hoàn chỉnh (Thí nghiệm 3B) Binomial Heap **không nhanh hơn**: `40,2 ms` so với `35,2 ms` tại $N = 4.000$, dù ít phép so sánh khóa hơn `4,9 lần`.
+     2. Trong bài toán **Drone Swarm quy mô lớn**, các tiểu đội drone thường hoạt động/cất cánh theo cụm rồi hợp nhất (`UNION`), hoặc dùng thuật toán `MST-Mergeable-Heap` (Slide 38) — lúc này `UNION` của Binomial Heap đạt $O(\lg n)$ so với $\Theta(n)$ của Binary Heap: Thí nghiệm 3A nhanh hơn `254 lần`.
+   - *Phải nói rõ nếu bị hỏi tiếp:* con số `254 lần` là của riêng phép `UNION`, so với Binary Heap dựng lại mảng (nếu Binary Heap chèn từng phần tử cụm nhỏ sang cụm lớn thì chỉ còn khoảng 10 lần, đo thử ngoài báo cáo). Trên MST hoàn chỉnh (Thí nghiệm 3B) Binomial Heap **không nhanh hơn**: `53,2 ms` so với `37,3 ms` tại $N = 4.000$ (hơi vượt ngưỡng $50\text{ ms}$, đã ghi trong phần Hạn chế), dù ít phép so sánh khóa hơn `4,9 lần`.
 
 2. **Câu 2: Binomial Heap không hỗ trợ `SEARCH` hiệu quả (Slide 5). Làm sao nhóm thực hiện được `DECREASE-KEY(Q, v, w(u,v))` trong Prim với thời gian $O(\lg|V|)$?**
    - *Hướng trả lời:* Duy trì thêm mảng/bảng băm con trỏ `node_ptr[v]` ánh xạ trực tiếp ID drone $v \to$ địa chỉ nút trong Binomial Heap trong $O(1)$. Đặc biệt nhấn mạnh chi tiết kỹ thuật ở Slide 33 dòng 8: khi `DECREASE-KEY` nổi khóa lên và đổi chỗ `key` + `drone_id` giữa nút con $y$ và cha $z$, chương trình **phải đồng thời cập nhật lại `node_ptr[y->id] = y` và `node_ptr[z->id] = z`**, nếu không con trỏ sẽ bị sai lệch ở các bước sau!
@@ -77,7 +77,7 @@ Dưới đây là 13 câu hỏi khó mà giảng viên môn *CTDL & Thuật toá
 10. **Câu 10: Nếu chính drone gốc bị hỏng thì sao?**
     - *Hướng trả lời:* Chương trình hiện chưa xử lý; mô phỏng sự cố không chọn drone gốc. Về thuật toán chỉ cần chọn một drone còn sống làm gốc mới, vì tập cạnh MST không phụ thuộc gốc, chỉ hướng cha–con thay đổi.
 
-11. **Câu 11: Thời gian `5,9 ms` đã gồm dựng đồ thị chưa?**
+11. **Câu 11: Thời gian `5,5 ms` đã gồm dựng đồ thị chưa?**
     - *Hướng trả lời:* Chưa. Báo cáo tách riêng bước dựng đồ thị; đo thử với $N = 10.000$ bước này mất thêm khoảng `28 ms`, tổng vẫn dưới $50\text{ ms}$.
 
 12. **Câu 12: Mô hình trọng số pin có tốt với mọi đội hình không?**
@@ -92,5 +92,5 @@ Dưới đây là 13 câu hỏi khó mà giảng viên môn *CTDL & Thuật toá
 
 - [ ] **Báo cáo in:** Đủ 4 phần, đánh số trang, mục lục tự động, danh mục hình vẽ & bảng biểu, tài liệu tham khảo (Vuillemin 1978, CLRS 2nd ed. (chương 19 – Binomial Heaps; từ bản 3 chương này đã bị bỏ), bài giảng môn học). In ít nhất 2 bản (1 bản nộp thầy, 1 bản nhóm cầm theo khi trình bày).
 - [ ] **Máy tính & Demo offline:** Sạc đầy pin laptop + mang sạc; kiểm tra chạy ứng dụng khi **tắt hoàn toàn Wi-Fi**; chuẩn bị sẵn 3–4 kịch bản dữ liệu mẫu đã test trước (`N=6` chạy từng bước, `N=1000` Sphere 3D, `N=3000` Multi-Cluster Merge, `N=2000` Fault Recovery).
-- [ ] **Mã nguồn sạch & có chú thích rõ ràng:** Sẵn sàng mở trực tiếp hàm `uniteRoots`, `extractMin`, `decreaseKey` (trong `source/cpp/heap/binomial_heap.cpp`), `prim` (trong `source/cpp/mst/prim.cpp`) nếu giảng viên yêu cầu xem code tại chỗ.
+- [ ] **Mã nguồn sạch & có chú thích rõ ràng:** Sẵn sàng mở trực tiếp hàm `BINOMIAL_HEAP_UNION`, `BINOMIAL_HEAP_EXTRACT_MIN`, `BINOMIAL_HEAP_DECREASE_KEY` (trong `source/cpp/heap/binomial_heap.cpp`), `MST_PRIM` (trong `source/cpp/mst/prim.cpp`) nếu giảng viên yêu cầu xem code tại chỗ.
 - [ ] **Slide tóm tắt (tùy chọn):** Chuẩn bị 8–10 slide ngắn phòng trường hợp giảng viên cho chiếu màn hình hoặc trình bày nhanh.

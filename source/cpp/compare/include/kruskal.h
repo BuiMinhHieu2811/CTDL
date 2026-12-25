@@ -4,4 +4,4 @@
 #include "drone_graph.h"
 #include "spanning_tree.h"
 
-SpanningTree kruskal(const DroneGraph& g);
+SpanningTree kruskal(const DroneGraph& G);

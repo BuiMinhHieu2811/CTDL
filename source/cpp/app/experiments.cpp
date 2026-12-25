@@ -16,9 +16,9 @@
 #include "binomial_heap.h"
 #include "fibonacci_heap.h"
 #include "prim.h"
+#include "prim_steps.h"
 #include "repair.h"
-#include "timer.h"
-#include "algorithms.h"
+#include "run_algorithm.h"
 
 using std::string;
 using std::vector;
@@ -47,24 +47,44 @@ static double largest(const vector<double>& v) { return *std::max_element(v.begi
 // Chạy một thuật toán nhiều lần. Các lần khởi động đầu tiên không tính giờ.
 struct Measurement {
     vector<double> ms;
-    SpanningTree tree;
+    SpanningTree T;
+    OpCount count;
 };
 
-static Measurement repeat(const string& algorithm, const DroneGraph& g, int warm_ups, int trials) {
+static Measurement repeat(const string& algorithm, const DroneGraph& G, int warm_ups, int trials) {
     Measurement m;
-    for (int i = 0; i < warm_ups; i++) run(algorithm, g);
+    for (int i = 0; i < warm_ups; i++) run(algorithm, G);
     for (int i = 0; i < trials; i++) {
-        m.tree = run(algorithm, g);
-        m.ms.push_back(m.tree.ms);
+        RunResult R = run(algorithm, G);
+        m.ms.push_back(R.ms);
+        m.T = R.T;
+        m.count = R.count;
     }
     return m;
 }
 
 // Bộ nhớ ước tính cho một phần tử: nút của đống + một ô trong bảng vị trí
 static size_t bytesPerItem(const string& algorithm) {
-    if (algorithm == "prim_binary") return sizeof(double) + sizeof(int) + 4 + sizeof(int);   // 4 byte căn lề
+    if (algorithm == "prim_binary") return sizeof(Item) + sizeof(int);
     if (algorithm == "prim_fibonacci") return sizeof(FibonacciNode) + sizeof(void*);
     return sizeof(BinomialNode) + sizeof(void*);
+}
+
+static int countRoots(const BinomialHeap& H) {
+    int roots = 0;
+    for (const BinomialNode* x = H.head; x != NIL; x = x->sibling) roots++;
+    return roots;
+}
+
+// Số cây nhiều nhất từng có trong đống Q khi chạy Prim trên đồ thị G
+static int mostTreesInPrim(const DroneGraph& G) {
+    PrimState S = startPrim(G, G.root);
+    int most = countRoots(S.Q);
+    while (S.Q.head != NIL) {
+        nextStep(G, S);
+        most = std::max(most, countRoots(S.Q));
+    }
+    return most;
 }
 
 // ----- Thí nghiệm 1: tăng dần số drone trên đội hình cầu (Bảng 3.1) -----
@@ -73,17 +93,20 @@ static void experiment1(const string& out) {
     f << "formation,N,E,algorithm,trials,mean_ms,std_ms,median_ms,min_ms,max_ms,total_weight,inserts,"
          "extract_mins,decrease_keys,unions,links,key_swaps,comparisons,max_root_len,est_heap_bytes\n";
     for (int n : {100, 250, 500, 1000, 2000, 3500, 5000, 7500, 10000}) {
-        DroneGraph g = buildGraph(makeFormation("sphere", n, 42 + n), suggestedRange("sphere", n));
+        DroneGraph G = buildGraph(makeFormation("sphere", n, 42 + n), suggestedRange("sphere", n));
         int trials = n <= 5000 ? 15 : 8;
+        int most_trees = mostTreesInPrim(G);          // chỉ có nghĩa với đống nhị thức
         for (string algorithm : {"prim_binomial", "prim_binomial_cached", "prim_binary", "prim_fibonacci"}) {
-            Measurement m = repeat(algorithm, g, 2, trials);
-            const OpCount& c = m.tree.count;
-            f << std::fixed << std::setprecision(5) << "sphere," << n << "," << g.num_edges << ","
+            Measurement m = repeat(algorithm, G, 2, trials);
+            const OpCount& c = m.count;
+            bool is_binomial = algorithm == "prim_binomial" || algorithm == "prim_binomial_cached";
+            f << std::fixed << std::setprecision(5) << "sphere," << n << "," << G.num_edges << ","
               << algorithm << "," << trials << "," << mean(m.ms) << "," << standardDeviation(m.ms) << ","
               << median(m.ms) << "," << smallest(m.ms) << "," << largest(m.ms) << ","
-              << std::setprecision(4) << m.tree.total_weight << "," << c.inserts << "," << c.extract_mins
+              << std::setprecision(4) << m.T.total_weight << "," << c.inserts << "," << c.extract_mins
               << "," << c.decrease_keys << "," << c.unions << "," << c.links << "," << c.key_swaps << ","
-              << c.comparisons << "," << c.max_roots << "," << n * bytesPerItem(algorithm) << "\n";
+              << c.comparisons << "," << (is_binomial ? std::to_string(most_trees) : "") << ","
+              << n * bytesPerItem(algorithm) << "\n";
         }
     }
 }
@@ -95,39 +118,57 @@ static void experiment2(const string& out) {
     const int n = 1000, trials = 10;
     vector<Drone> drones = makeFormation("random3d", n, 777);
     for (double density : {0.02, 0.05, 0.15, 0.30, 0.50, 0.80}) {
-        DroneGraph g = buildDenseGraph(drones, density, 1000 + (unsigned)(density * 1000));
+        DroneGraph G = buildDenseGraph(drones, density, 1000 + (unsigned)(density * 1000));
         for (string algorithm : {"prim_binomial", "prim_binary", "prim_fibonacci"}) {
-            Measurement m = repeat(algorithm, g, 1, trials);
-            f << std::fixed << std::setprecision(2) << n << "," << density << "," << g.num_edges << ","
+            Measurement m = repeat(algorithm, G, 1, trials);
+            f << std::fixed << std::setprecision(2) << n << "," << density << "," << G.num_edges << ","
               << algorithm << "," << trials << "," << std::setprecision(5) << mean(m.ms) << ","
-              << standardDeviation(m.ms) << "," << m.tree.count.decrease_keys << ","
-              << m.tree.count.comparisons << "\n";
+              << standardDeviation(m.ms) << "," << m.count.decrease_keys << ","
+              << m.count.comparisons << "\n";
         }
     }
 }
 
 // ----- Thí nghiệm 3A: gộp lần lượt nhiều đống nhỏ (50 phần tử) vào một đống lớn (Bảng 3.3) -----
-template <class Heap>
-static void measureUnion(std::ofstream& f, const string& name, const vector<double>& keys) {
-    const int cluster_size = 50, trials = 10;
-    const int clusters = (int)keys.size() / cluster_size;
+static const int CLUSTER_SIZE = 50;
+
+// Trả về thời gian gộp (ms). Bộ đếm op chỉ tính phần gộp, không tính phần chèn ban đầu.
+static double timeBinomialUnion(const vector<double>& keys) {
+    int clusters = keys.size() / CLUSTER_SIZE;
+    vector<BinomialHeap> heaps(clusters);
+    for (int i = 0; i < (int)keys.size(); i++) BINOMIAL_HEAP_INSERT(heaps[i / CLUSTER_SIZE], newNode(keys[i], i));
+
+    op = OpCount();
+    double start = nowMs();
+    BinomialHeap H = heaps[0];
+    for (int c = 1; c < clusters; c++) H = BINOMIAL_HEAP_UNION(H, heaps[c]);
+    double elapsed = nowMs() - start;
+
+    freeHeap(H);
+    return elapsed;
+}
+
+static double timeBinaryUnion(const vector<double>& keys) {
+    int clusters = keys.size() / CLUSTER_SIZE;
+    vector<BinaryHeap> heaps(clusters);
+    for (int i = 0; i < (int)keys.size(); i++) binaryInsert(heaps[i / CLUSTER_SIZE], keys[i], i);
+
+    op = OpCount();
+    double start = nowMs();
+    for (int c = 1; c < clusters; c++) binaryUnion(heaps[0], heaps[c]);
+    return nowMs() - start;
+}
+
+static void measureUnion(std::ofstream& f, const string& heap_type, const vector<double>& keys) {
+    const int trials = 10;
     vector<double> ms;
-    OpCount count;
     for (int trial = 0; trial <= trials; trial++) {
-        vector<Heap> heaps(clusters);
-        for (int i = 0; i < (int)keys.size(); i++) heaps[i / cluster_size].insert(keys[i], i);
-
-        heaps[0].count = OpCount();               // chỉ đếm và đo phần UNION
-        Timer timer;
-        for (int c = 1; c < clusters; c++) heaps[0].unite(heaps[c]);
-        double elapsed = timer.ms();
-
+        double elapsed = heap_type == "binomial" ? timeBinomialUnion(keys) : timeBinaryUnion(keys);
         if (trial > 0) ms.push_back(elapsed);     // lần đầu là khởi động, không tính
-        count = heaps[0].count;
     }
-    f << std::fixed << std::setprecision(5) << keys.size() << "," << clusters << "," << cluster_size << ","
-      << name << "," << trials << "," << mean(ms) << "," << standardDeviation(ms) << "," << count.unions
-      << "," << count.links << "," << count.comparisons << "\n";
+    f << std::fixed << std::setprecision(5) << keys.size() << "," << keys.size() / CLUSTER_SIZE << ","
+      << CLUSTER_SIZE << "," << heap_type << "," << trials << "," << mean(ms) << ","
+      << standardDeviation(ms) << "," << op.unions << "," << op.links << "," << op.comparisons << "\n";
 }
 
 static void experiment3A(const string& out) {
@@ -138,8 +179,8 @@ static void experiment3A(const string& out) {
         std::uniform_real_distribution<double> random_key(1.0, 1000.0);
         vector<double> keys;
         for (int i = 0; i < n; i++) keys.push_back(random_key(rng));
-        measureUnion<BinomialHeap>(f, "binomial", keys);
-        measureUnion<BinaryHeap>(f, "binary", keys);
+        measureUnion(f, "binomial", keys);
+        measureUnion(f, "binary", keys);
     }
 }
 
@@ -148,15 +189,15 @@ static void experiment3B(const string& out) {
     std::ofstream f(out + "/exp3b_mst_mergeable.csv");
     f << "N,E,algorithm,trials,mean_ms,std_ms,unions,links,comparisons,total_weight\n";
     for (int n : {200, 500, 1000, 1500, 2500, 4000}) {
-        DroneGraph g = buildGraph(makeFormation("multi_cluster", n, 303 + n, 6),
+        DroneGraph G = buildGraph(makeFormation("multi_cluster", n, 303 + n, 6),
                                   suggestedRange("multi_cluster", n), WeightModel::Euclidean, 20);
         int trials = n <= 1500 ? 10 : 5;
         for (string algorithm : {"mst_mergeable_binomial", "mst_mergeable_binary"}) {
-            Measurement m = repeat(algorithm, g, 0, trials);
-            const OpCount& c = m.tree.count;
-            f << std::fixed << std::setprecision(5) << n << "," << g.num_edges << "," << algorithm << ","
+            Measurement m = repeat(algorithm, G, 0, trials);
+            const OpCount& c = m.count;
+            f << std::fixed << std::setprecision(5) << n << "," << G.num_edges << "," << algorithm << ","
               << trials << "," << mean(m.ms) << "," << standardDeviation(m.ms) << "," << c.unions << ","
-              << c.links << "," << c.comparisons << "," << std::setprecision(4) << m.tree.total_weight << "\n";
+              << c.links << "," << c.comparisons << "," << std::setprecision(4) << m.T.total_weight << "\n";
         }
     }
 }
@@ -169,11 +210,17 @@ static void experiment4(const string& out) {
     for (int n : {64, 127, 255, 500, 1000, 2047, 4095, 5000, 8191, 10000}) {
         std::mt19937 rng(99 + n);
         std::uniform_real_distribution<double> random_key(1.0, 10000.0);
-        BinomialHeap H;
-        for (int i = 0; i < n; i++) H.insert(random_key(rng), i);
+        BinomialHeap H = MAKE_BINOMIAL_HEAP();
+        int most_trees = 0;
+        op = OpCount();
+        for (int i = 0; i < n; i++) {
+            BINOMIAL_HEAP_INSERT(H, newNode(random_key(rng), i));
+            most_trees = std::max(most_trees, countRoots(H));
+        }
+        freeHeap(H);
         f << std::fixed << std::setprecision(5) << n << "," << (int)std::log2(n) + 1 << ","
-          << H.count.max_roots << "," << H.count.links << "," << (double)H.count.links / n << ","
-          << (double)H.count.union_steps / n << "\n";
+          << most_trees << "," << op.links << "," << (double)op.links / n << ","
+          << (double)op.union_steps / n << "\n";
     }
 }
 
@@ -187,8 +234,8 @@ static void experimentBattery(const string& out) {
     for (int n : {500, 1000, 2000, 5000}) {
         vector<Drone> drones = makeFormation("sphere", n, 555 + n);
         for (WeightModel model : {WeightModel::Euclidean, WeightModel::RFPathLoss, WeightModel::EnergyBattery}) {
-            DroneGraph g = buildGraph(drones, suggestedRange("sphere", n), model);
-            TreeMetrics m = measure(prim<BinomialHeap>(g), g);
+            DroneGraph G = buildGraph(drones, suggestedRange("sphere", n), model);
+            TreeMetrics m = measure(MST_PRIM(G, G.root), G);
 
             int weak = 0, weak_degrees = 0, weak_max = 0, weak_relays = 0;   // các drone pin yếu
             for (const Drone& d : drones) {
@@ -218,10 +265,10 @@ void experimentBatteryFormations(const string& out) {
             vector<double> length_change, depth_change;
             for (int seed = 7000; seed < 7000 + seeds; seed++) {
                 vector<Drone> drones = makeFormation(formation, n, seed);
-                DroneGraph g1 = buildGraph(drones, range, WeightModel::Euclidean, 24, beta);
-                DroneGraph g2 = buildGraph(drones, range, WeightModel::EnergyBattery, 24, beta);
-                TreeMetrics before = measure(prim<BinomialHeap>(g1), g1);
-                TreeMetrics after = measure(prim<BinomialHeap>(g2), g2);
+                DroneGraph G1 = buildGraph(drones, range, WeightModel::Euclidean, 24, beta);
+                DroneGraph G2 = buildGraph(drones, range, WeightModel::EnergyBattery, 24, beta);
+                TreeMetrics before = measure(MST_PRIM(G1, G1.root), G1);
+                TreeMetrics after = measure(MST_PRIM(G2, G2.root), G2);
                 for (const Drone& d : drones) {
                     if (d.battery >= LOW_BATTERY) continue;
                     weak++;
@@ -240,37 +287,32 @@ void experimentBatteryFormations(const string& out) {
     }
 }
 
-// Chọn ngẫu nhiên một số drone bị hỏng (không bao giờ chọn drone chỉ huy số 0)
-vector<int> pickFailedDrones(int n, double percent, unsigned seed_base) {
-    int how_many = std::max(1, (int)std::round(n * percent));
-    vector<int> ids(n - 1);
-    std::iota(ids.begin(), ids.end(), 1);
-    std::mt19937 rng(seed_base);
-    std::shuffle(ids.begin(), ids.end(), rng);
-    ids.resize(std::min(how_many, n - 1));
-    return ids;
-}
-
 // ----- Phần IV: khôi phục khi drone hỏng (Bảng 4.3) -----
 static void experimentRepair(const string& out) {
     std::ofstream f(out + "/exp4c_fault_recovery.csv");
     f << "N,fail_pct,failed_count,detached_components,new_bridges,local_repair_ms,full_recompute_ms,"
          "speedup,weight_gap_pct\n";
     for (int n : {1000, 2000, 5000}) {
-        DroneGraph g = buildGraph(makeFormation("sphere", n, 808 + n), suggestedRange("sphere", n));
-        SpanningTree tree = prim<BinomialHeap>(g);
+        DroneGraph G = buildGraph(makeFormation("sphere", n, 808 + n), suggestedRange("sphere", n));
+        SpanningTree old_tree = MST_PRIM(G, G.root);
         for (double percent : {0.005, 0.01, 0.02, 0.05}) {
             vector<int> failed = pickFailedDrones(n, percent, 9000 + n + (int)std::round(n * percent));
+            vector<char> is_failed = markFailed(n, failed);
+            DroneGraph rest = removeFailed(G, is_failed);
             vector<double> repair_ms, recompute_ms;
-            RepairResult r;
+            RepairResult R;
+            RunResult recomputed;
             for (int i = 0; i < 10; i++) {
-                r = repairTree(g, tree, failed);
-                repair_ms.push_back(r.repaired.ms);
-                recompute_ms.push_back(r.recomputed.ms);
+                double start = nowMs();
+                R = repairTree(G, old_tree, is_failed);
+                repair_ms.push_back(nowMs() - start);
+
+                recomputed = run("prim_binomial", rest);
+                recompute_ms.push_back(recomputed.ms);
             }
-            double gap = (r.repaired.total_weight / r.recomputed.total_weight - 1) * 100;
+            double gap = (R.T.total_weight / recomputed.T.total_weight - 1) * 100;
             f << std::fixed << std::setprecision(3) << n << "," << percent * 100 << "," << failed.size() << ","
-              << r.pieces << "," << r.new_edges.size() << "," << std::setprecision(5) << mean(repair_ms)
+              << R.pieces << "," << R.new_edges.size() << "," << std::setprecision(5) << mean(repair_ms)
               << "," << mean(recompute_ms) << "," << std::setprecision(3)
               << mean(recompute_ms) / mean(repair_ms) << "," << gap << "\n";
         }

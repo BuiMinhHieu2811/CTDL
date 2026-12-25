@@ -5,8 +5,8 @@
 Báo cáo đã mô hình hóa bài toán kết nối đàn drone trình diễn thành bài toán cây khung nhỏ nhất trên đồ thị ba chiều, cài đặt đầy đủ các thao tác của đống nhị thức và ứng dụng vào hai thuật toán: Prim và hợp nhất nhiều đống cạnh. Các kết quả chính:
 
 1. **Tính đúng đắn:** cả 7 cài đặt cho cùng tổng trọng số trên `26` đồ thị kiểm thử, các tính chất bất biến của đống nhị thức được kiểm tra qua hàng nghìn thao tác ngẫu nhiên.
-2. **Phù hợp lý thuyết:** thời gian chạy Prim khớp với $(|V|+|E|)\lg|V|$ ($R^2 = 0{,}9865$); số cây trong danh sách gốc không vượt quá $\lfloor \lg n \rfloor + 1$; số vòng lặp `UNION` mỗi lần chèn bám sát $\frac{1}{2}\lg n$.
-3. **Đáp ứng yêu cầu thực tế:** với `10.000` drone, Prim dùng đống nhị thức mất khoảng `5,9 ms` cho phần tìm cây khung, dưới ngưỡng $50\text{ ms}$.
+2. **Phù hợp lý thuyết:** thời gian chạy Prim khớp với $(|V|+|E|)\lg|V|$ ($R^2 = 0{,}9976$); số cây trong danh sách gốc không vượt quá $\lfloor \lg n \rfloor + 1$; số vòng lặp `UNION` mỗi lần chèn bám sát $\frac{1}{2}\lg n$.
+3. **Đáp ứng yêu cầu thực tế:** với `10.000` drone, Prim dùng đống nhị thức mất khoảng `5,5 ms` cho phần tìm cây khung, dưới ngưỡng $50\text{ ms}$.
 4. **Hiểu đúng thế mạnh của cấu trúc dữ liệu:** đống nhị thức vượt trội ở phép `UNION` và luôn cần ít phép so sánh khóa hơn đống nhị phân trong các thí nghiệm đã thực hiện, nhưng đống nhị phân vẫn nhanh hơn về thời gian trong thuật toán Prim nhờ lưu trữ liên tiếp trong bộ nhớ.
 5. **Phần mở rộng:** mô hình trọng số xét dung lượng pin và cơ chế khôi phục cục bộ cho kết quả đúng tối ưu trong mọi trường hợp đã thử, nhanh hơn chạy lại Prim khi tỉ lệ hỏng không quá $2\%$.
 
@@ -16,6 +16,7 @@ Báo cáo đã mô hình hóa bài toán kết nối đàn drone trình diễn t
 - **Cây không có đường dự phòng.** Mỗi drone trung chuyển hỏng đều làm đứt một nhánh cho tới khi khôi phục xong; trường hợp chính drone gốc hỏng chưa được xử lý.
 - **Mô hình tĩnh và lý tưởng.** Tọa độ được coi là cố định trong lúc tính, chưa xét vật cản, nhiễu sóng hay sai số định vị; dữ liệu đều là mô phỏng.
 - **Hệ số $\beta$ của mô hình pin phải chọn thủ công** theo từng đội hình; với hệ số mặc định, hiệu quả trên đội hình xoắn ốc và ngẫu nhiên còn thấp.
+- **Thuật toán hợp nhất nhiều đống cạnh chưa đạt ngưỡng thời gian ở quy mô lớn:** với đống nhị thức, đàn `4.000` drone mất khoảng `53 ms`, hơi vượt $50\text{ ms}$, một phần do phải cấp phát và giải phóng một nút cho mỗi cạnh.
 - **Phép đo thời gian** chỉ thực hiện trên một máy tính xách tay và chỉ tính phần tìm cây khung, không gồm bước dựng đồ thị từ tọa độ. Đồ thị mô phỏng có giới hạn số cạnh giữ lại ở mỗi drone, nên ở đội hình đa cụm rất dày cây khung tìm được là tối ưu trên đồ thị đã giới hạn này.
 
 ## Hướng phát triển

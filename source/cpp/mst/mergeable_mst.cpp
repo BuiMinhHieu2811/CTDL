@@ -1,59 +1,53 @@
+// MST-MERGEABLE-HEAP - số ở cuối dòng là số dòng của mã giả trong slide.
+//
+// Ban đầu mỗi đỉnh là một tập V[i], có đống E[i] chứa các cạnh đi ra từ nó.
+// Mỗi bước: một tập lấy cạnh nhẹ nhất đi ra ngoài, rồi gộp với tập ở đầu kia, gộp luôn hai đống cạnh.
+
 #include "mergeable_mst.h"
 
 #include <queue>
+#include <utility>
 #include <vector>
 
-#include "binary_heap.h"
 #include "binomial_heap.h"
-#include "disjoint_set.h"
-#include "timer.h"
+#include "disjoint_sets.h"
 
-template <class Heap>
-SpanningTree mergeableMST(const DroneGraph& g) {
-    Timer timer;
-    SpanningTree tree;
-    int n = g.size();
+SpanningTree MST_MERGEABLE_HEAP(const DroneGraph& G) {
+    int n = numDrones(G);
+    SpanningTree T;                                               // 1
+    DisjointSets V = makeSets(n);                                 // 2, 3
+    std::vector<BinomialHeap> E(n);
+    std::vector<TreeEdge> edge;                                   // nút của đống chỉ lưu số thứ tự cạnh
+    std::queue<int> waiting;                                      // các tập chờ tới lượt (để chọn ở dòng 8)
 
-    DisjointSet groups(n);
-    std::vector<Heap> E(n);               // E[i] = đống các cạnh của nhóm i
-    std::vector<TreeEdge> edge;           // đống chỉ lưu số thứ tự; edge[id] là cạnh thật
-    edge.reserve(2 * g.num_edges);
-    std::queue<int> waiting;              // các nhóm chờ tới lượt
-
-    for (int u = 0; u < n; u++) {
-        for (const Neighbor& e : g.adj[u]) {
-            E[u].insert(e.weight, (int)edge.size());
-            edge.push_back({u, e.to, e.weight});
+    for (int i = 0; i < n; i++) {                                 // 2
+        E[i] = MAKE_BINOMIAL_HEAP();                              // 4
+        for (const Neighbor& e : G.adj[i]) {                      // 5
+            BINOMIAL_HEAP_INSERT(E[i], newNode(e.weight, edge.size()));
+            edge.push_back({i, e.to, e.weight});
         }
-        waiting.push(u);
+        waiting.push(i);
     }
 
-    while (groups.count() > 1 && !waiting.empty()) {
-        int i = waiting.front();
-        waiting.pop();
-        if (groups.find(i) != i) continue;            // nhóm i đã bị gộp vào nhóm khác
-
-        while (!E[i].empty()) {
-            TreeEdge e = edge[E[i].extractMin().id];
-            int a = groups.find(e.u);
-            int b = groups.find(e.v);
-            if (a == b) continue;                     // cạnh nội bộ trong nhóm: bỏ qua
-
-            tree.add(e.u, e.v, e.weight);
-            groups.unite(a, b);
-            int kept = groups.find(a);                // nhóm còn lại sau khi gộp
-            int absorbed = (kept == a) ? b : a;       // nhóm bị gộp
-            E[kept].unite(E[absorbed]);               // <- phép UNION
-            waiting.push(kept);
-            break;
+    while (V.count > 1 && !waiting.empty()) {                     // 7
+        int i = waiting.front();                                  // 8
+        if (findSet(V, i) != i || E[i].head == NIL) {             //    V[i] đã bị hủy, hoặc hết cạnh: chọn tập khác
+            waiting.pop();
+            continue;
+        }
+        BinomialNode* x = BINOMIAL_HEAP_EXTRACT_MIN(E[i]);        // 9
+        TreeEdge e = edge[x->id];                                 //    cạnh (u, v)
+        delete x;
+        int j = findSet(V, e.v);                                  // 10  u thuộc V[i], v thuộc V[j]
+        if (i != j) {                                             // 11
+            addEdge(T, e.u, e.v, e.weight);                       // 12
+            waiting.pop();
+            if (uniteSets(V, i, j) == j) std::swap(i, j);         // 13  gọi tập mới là V[i], tập bị hủy là V[j]
+            E[i] = BINOMIAL_HEAP_UNION(E[i], E[j]);               // 14
+            waiting.push(i);
         }
     }
 
-    tree.ms = timer.ms();
-    for (const Heap& heap : E) tree.count.add(heap.count);
-    return tree;
+    for (BinomialHeap& H : E) freeHeap(H);                        // các cạnh thừa không dùng tới
+    return T;
 }
-
-// Tạo sẵn hàm mergeableMST cho hai loại đống
-template SpanningTree mergeableMST<BinomialHeap>(const DroneGraph& g);
-template SpanningTree mergeableMST<BinaryHeap>(const DroneGraph& g);

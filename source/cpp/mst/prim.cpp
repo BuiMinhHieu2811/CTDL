@@ -1,90 +1,49 @@
-// THUẬT TOÁN PRIM
+// THUẬT TOÁN PRIM - số ở cuối dòng là số dòng của mã giả trong slide 3.
 //
-// Bắt đầu từ drone chỉ huy, mỗi bước kéo thêm vào cây drone "rẻ nhất" còn ở ngoài.
-// Đống Q chứa các drone còn ở ngoài, với key[v] = trọng số cạnh nhẹ nhất nối v vào cây.
+// Bắt đầu từ r, mỗi bước kéo thêm vào cây T đỉnh "rẻ nhất" còn ở ngoài.
+// Q chứa các đỉnh còn ở ngoài cây; key[v] = trọng số cạnh nhẹ nhất nối v với cây.
 
 #include "prim.h"
 
-#include "binary_heap.h"
-#include "fibonacci_heap.h"
-#include "min_cached_heap.h"
-#include "timer.h"
+#include <vector>
 
-template <class Heap>
-SpanningTree prim(const DroneGraph& g) {
-    Timer timer;
-    SpanningTree tree;
-    int n = g.size();
+#include "binomial_heap.h"
 
-    std::vector<double> key(n, INF);        // ban đầu chưa drone nào có đường vào cây
-    std::vector<int> parent(n, -1);         // parent[v] = drone truyền lệnh cho v (-1 là NIL)
-    std::vector<char> in_tree(n, false);    // không dùng vector<bool> vì nó nén bit, đọc chậm
-    key[g.root] = 0;                        // để drone chỉ huy được rút ra đầu tiên
+SpanningTree MST_PRIM(const DroneGraph& G, int r) {
+    int n = numDrones(G);
+    SpanningTree T;
+    std::vector<double> key(n);
+    std::vector<int> pi(n, -1);                           // pi[v]: cha của v trong cây (-1 là NIL)
+    std::vector<char> in_Q(n, true);                      // v còn trong Q không?
+    std::vector<BinomialNode*> node_ptr(n);               // node_ptr[v]: nút của Q đang chứa v
 
-    Heap Q(n);
-    for (int v = 0; v < n; v++) Q.insert(key[v], v);
+    for (int u = 0; u < n; u++) key[u] = INF;             // 2, 3
+    key[r] = 0;                                           // 4
+    pi[r] = -1;                                           // 5
 
-    while (!Q.empty()) {
-        Item min = Q.extractMin();
-        int u = min.id;
-        in_tree[u] = true;
-        if (parent[u] != -1) tree.add(parent[u], u, min.key);
+    BinomialHeap Q = MAKE_BINOMIAL_HEAP();                // 1   Q <- V[G]
+    for (int u = 0; u < n; u++) {
+        node_ptr[u] = newNode(key[u], u);
+        BINOMIAL_HEAP_INSERT(Q, node_ptr[u]);
+    }
 
-        if (min.key == INF) continue;       // u nằm ngoài tầm với của cây
+    while (Q.head != NIL) {                               // 6
+        BinomialNode* x = BINOMIAL_HEAP_EXTRACT_MIN(Q);   // 7
+        int u = x->id;
+        delete x;
+        in_Q[u] = false;
+        if (key[u] == INF) continue;                      // u không nối được với r: bỏ qua
+        if (pi[u] != -1) addEdge(T, pi[u], u, key[u]);
 
-        // u vừa vào cây: các láng giềng của u có thể có đường nối rẻ hơn qua u
-        for (const Neighbor& e : g.adj[u]) {
+        for (const Neighbor& e : G.adj[u]) {              // 8
             int v = e.to;
-            if (!in_tree[v] && e.weight < key[v]) {
-                key[v] = e.weight;
-                parent[v] = u;
-                Q.decreaseKey(v, e.weight);
+            double w = e.weight;                          // w(u, v)
+            if (in_Q[v] && w < key[v]) {                  // 9
+                pi[v] = u;                                // 10
+                key[v] = w;                               // 11
+                BINOMIAL_HEAP_DECREASE_KEY(Q, node_ptr[v], w, node_ptr);
             }
         }
     }
-
-    tree.ms = timer.ms();
-    tree.count = Q.count;
-    return tree;
-}
-
-// Tạo sẵn hàm prim cho từng loại đống
-template SpanningTree prim<BinomialHeap>(const DroneGraph& g);
-template SpanningTree prim<MinCachedBinomialHeap>(const DroneGraph& g);
-template SpanningTree prim<BinaryHeap>(const DroneGraph& g);
-template SpanningTree prim<FibonacciHeap>(const DroneGraph& g);
-
-// Cùng thuật toán trên, nhưng sau mỗi bước gọi onStep để in ra màn hình
-void primStepByStep(const DroneGraph& g,
-                    std::function<void(const PrimStep& step, const BinomialHeap& Q)> onStep) {
-    std::vector<double> key(g.size(), INF);
-    std::vector<int> parent(g.size(), -1);
-    std::vector<bool> in_tree(g.size(), false);
-    key[g.root] = 0;
-
-    BinomialHeap Q(g.size());
-    for (int v = 0; v < g.size(); v++) Q.insert(key[v], v);
-    PrimStep s;
-    onStep(s, Q);                  // bước 0: vừa khởi tạo
-
-    while (!Q.empty()) {
-        Item min = Q.extractMin();
-        int u = min.id;
-        in_tree[u] = true;
-
-        s.step++;
-        s.u = u;
-        s.parent = parent[u];
-        s.weight = min.key;
-        s.decreased.clear();
-        for (const Neighbor& e : g.adj[u]) {
-            if (min.key < INF && !in_tree[e.to] && e.weight < key[e.to]) {
-                key[e.to] = e.weight;
-                parent[e.to] = u;
-                Q.decreaseKey(e.to, e.weight);
-                s.decreased.push_back(e.to);
-            }
-        }
-        onStep(s, Q);
-    }
+    return T;
 }

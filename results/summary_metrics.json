@@ -1,9 +1,9 @@
 {
-  "exp1_prim_binomial_r2": 0.986483,
-  "exp1_slope_ns_per_unit": 7.3408,
-  "exp1_intercept_ms": -0.13731,
-  "exp1_c_ratio_mean_ns": 6.174,
-  "exp1_c_ratio_std_ns": 0.92,
-  "exp3a_max_speedup_binomial_vs_binary": 206.47,
-  "exp3b_max_speedup_binomial_vs_binary": 0.87
+  "exp1_prim_binomial_r2": 0.997595,
+  "exp1_slope_ns_per_unit": 7.3162,
+  "exp1_intercept_ms": -0.10153,
+  "exp1_c_ratio_mean_ns": 6.28,
+  "exp1_c_ratio_std_ns": 0.981,
+  "exp3a_max_speedup_binomial_vs_binary": 253.88,
+  "exp3b_max_speedup_binomial_vs_binary": 0.7
 }

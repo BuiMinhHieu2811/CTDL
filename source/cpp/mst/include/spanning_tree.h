@@ -1,10 +1,9 @@
 #pragma once
-// KẾT QUẢ: cây khung và các chỉ số đánh giá cây.
+// KẾT QUẢ: cây khung T và các chỉ số đánh giá cây.
 
 #include <vector>
 
 #include "drone_graph.h"
-#include "heap_common.h"
 
 struct TreeEdge {
     int u, v;
@@ -14,11 +13,9 @@ struct TreeEdge {
 struct SpanningTree {
     std::vector<TreeEdge> edges;
     double total_weight = 0;
-    double ms = 0;     // thời gian chạy
-    OpCount count;     // số thao tác trên đống
-
-    void add(int u, int v, double weight);   // thêm một cạnh vào cây
 };
+
+void addEdge(SpanningTree& T, int u, int v, double weight);    // T <- T hợp {(u, v)}
 
 struct TreeMetrics {
     double total_distance = 0;    // tổng chiều dài các liên kết (mét)
@@ -28,4 +25,4 @@ struct TreeMetrics {
     int reached = 0;              // số drone nhận được lệnh từ drone chỉ huy
 };
 
-TreeMetrics measure(const SpanningTree& tree, const DroneGraph& g);
+TreeMetrics measure(const SpanningTree& T, const DroneGraph& G);

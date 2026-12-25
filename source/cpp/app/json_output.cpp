@@ -3,39 +3,41 @@
 #include <iostream>
 
 #include "binomial_heap.h"
-#include "prim.h"
+#include "prim_steps.h"
 
 using std::cout;
 
-// In một danh sách: [phần tử, phần tử, ...], mỗi phần tử in bằng hàm printOne
-template <class List, class PrintOne>
-static void printList(const List& list, PrintOne printOne) {
+// ----- Các danh sách: [phần tử, phần tử, ...] -----
+
+void printNumbers(const std::vector<int>& numbers) {
     cout << "[";
-    bool first = true;
-    for (const auto& item : list) {
-        if (!first) cout << ",";
-        first = false;
-        printOne(item);
+    for (size_t i = 0; i < numbers.size(); i++) {
+        if (i > 0) cout << ",";
+        cout << numbers[i];
     }
     cout << "]";
 }
 
-static void printNumbers(const std::vector<int>& numbers) {
-    printList(numbers, [](int x) { cout << x; });
-}
-
-void printDrones(const DroneGraph& g) {
-    printList(g.drones, [](const Drone& d) {
+void printDrones(const DroneGraph& G) {
+    cout << "[";
+    for (int i = 0; i < numDrones(G); i++) {
+        const Drone& d = G.drones[i];
+        if (i > 0) cout << ",";
         cout << "{\"id\":" << d.id << ",\"x\":" << d.x << ",\"y\":" << d.y << ",\"z\":" << d.z
              << ",\"battery\":" << d.battery << ",\"cluster\":" << d.cluster << "}";
-    });
+    }
+    cout << "]";
 }
 
-void printEdges(const std::vector<TreeEdge>& edges, const DroneGraph& g) {
-    printList(edges, [&](const TreeEdge& e) {
+void printEdges(const std::vector<TreeEdge>& edges, const DroneGraph& G) {
+    cout << "[";
+    for (size_t i = 0; i < edges.size(); i++) {
+        const TreeEdge& e = edges[i];
+        if (i > 0) cout << ",";
         cout << "{\"u\":" << e.u << ",\"v\":" << e.v << ",\"w\":" << e.weight
-             << ",\"d\":" << g.distance(e.u, e.v) << "}";
-    });
+             << ",\"d\":" << distanceBetween(G, e.u, e.v) << "}";
+    }
+    cout << "]";
 }
 
 // In cây nhị thức gốc x (đệ quy xuống các con)
@@ -44,83 +46,78 @@ static void printBinomialTree(const BinomialNode* x) {
     if (x->key == INF) cout << "\"inf\"";
     else cout << x->key;
     cout << ",\"degree\":" << x->degree << ",\"children\":[";
-    for (const BinomialNode* c = x->child; c != nullptr; c = c->sibling) {
+    for (const BinomialNode* c = x->child; c != NIL; c = c->sibling) {
         if (c != x->child) cout << ",";
         printBinomialTree(c);
     }
     cout << "]}";
 }
 
-static void printForest(const BinomialHeap& Q) {
+static void printForest(const BinomialHeap& H) {
     cout << "[";
-    for (const BinomialNode* root = Q.head; root != nullptr; root = root->sibling) {
-        if (root != Q.head) cout << ",";
-        printBinomialTree(root);
+    for (const BinomialNode* x = H.head; x != NIL; x = x->sibling) {
+        if (x != H.head) cout << ",";
+        printBinomialTree(x);
     }
     cout << "]";
 }
 
-void printTree(const DroneGraph& g, const SpanningTree& tree, const std::string& algorithm) {
-    TreeMetrics m = measure(tree, g);
-    cout << "\"algorithm\":\"" << algorithm << "\",\"num_vertices\":" << g.size()
-         << ",\"num_edges\":" << g.num_edges << ",\"root_id\":" << g.root
-         << ",\"radio_range\":" << g.radio_range << ",\"weight_model\":\"" << nameOf(g.weight_model)
-         << "\",\"total_weight\":" << tree.total_weight << ",\"total_distance\":" << m.total_distance
+// ----- Kết quả của một thuật toán -----
+
+void printResult(const DroneGraph& G, const RunResult& R, const std::string& algorithm) {
+    TreeMetrics m = measure(R.T, G);
+    cout << "\"algorithm\":\"" << algorithm << "\",\"num_vertices\":" << numDrones(G)
+         << ",\"num_edges\":" << G.num_edges << ",\"root_id\":" << G.root
+         << ",\"radio_range\":" << G.radio_range << ",\"weight_model\":\"" << nameOf(G.weight_model)
+         << "\",\"total_weight\":" << R.T.total_weight << ",\"total_distance\":" << m.total_distance
          << ",\"max_hop_depth\":" << m.max_depth << ",\"max_degree\":" << m.max_degree
          << ",\"connected_vertices\":" << m.reached
-         << ",\"is_connected\":" << (m.reached == g.size() ? "true" : "false")
-         << ",\"elapsed_ms\":" << tree.ms;
+         << ",\"is_connected\":" << (m.reached == numDrones(G) ? "true" : "false")
+         << ",\"elapsed_ms\":" << R.ms;
 
-    const OpCount& c = tree.count;
+    const OpCount& c = R.count;
     cout << ",\n\"stats\":{\"inserts\":" << c.inserts << ",\"extract_mins\":" << c.extract_mins
          << ",\"decrease_keys\":" << c.decrease_keys << ",\"unions\":" << c.unions
          << ",\"links\":" << c.links << ",\"key_swaps\":" << c.key_swaps
-         << ",\"comparisons\":" << c.comparisons << ",\"max_root_list_len\":" << c.max_roots << "}";
+         << ",\"comparisons\":" << c.comparisons << "}";
 
     cout << ",\n\"drones\":";
-    printDrones(g);
+    printDrones(G);
     cout << ",\n\"mst_edges\":";
-    printEdges(tree.edges, g);
+    printEdges(R.T.edges, G);
 }
 
-// Vết từng bước của Prim, kèm hình dạng đống nhị thức sau mỗi bước
-void printTrace(const DroneGraph& g) {
+// ----- Vết từng bước của Prim -----
+
+static void printStep(int number, const PrimStep& s, const PrimState& S, int heap_size) {
+    if (number > 0) cout << ",";
+    cout << "\n{\"step\":" << number << ",\"extracted_u\":" << s.u << ",\"parent_u\":" << s.parent
+         << ",\"edge_weight\":" << (s.weight == INF ? -1.0 : s.weight)
+         << ",\"heap_size\":" << heap_size << ",\"decreased\":";
+    printNumbers(s.decreased);
+    cout << ",\"forest\":";
+    printForest(S.Q);
+    cout << "}";
+}
+
+void printTrace(const DroneGraph& G) {
     std::vector<TreeEdge> all_edges;
-    for (int u = 0; u < g.size(); u++) {
-        for (const Neighbor& e : g.adj[u]) {
+    for (int u = 0; u < numDrones(G); u++) {
+        for (const Neighbor& e : G.adj[u]) {
             if (u < e.to) all_edges.push_back({u, e.to, e.weight});
         }
     }
     cout << ",\n\"graph_edges\":";
-    printEdges(all_edges, g);
+    printEdges(all_edges, G);
 
     cout << ",\n\"trace\":[";
-    primStepByStep(g, [&](const PrimStep& s, const BinomialHeap& Q) {
-        if (s.step > 0) cout << ",";
-        cout << "\n{\"step\":" << s.step << ",\"extracted_u\":" << s.u << ",\"parent_u\":" << s.parent
-             << ",\"edge_weight\":" << (s.weight == INF ? -1.0 : s.weight)
-             << ",\"heap_size\":" << g.size() - s.step << ",\"decreased\":";
-        printNumbers(s.decreased);
-        cout << ",\"forest\":";
-        printForest(Q);
-        cout << "}";
-    });
+    PrimState S = startPrim(G, G.root);
+    int number = 0;
+    printStep(number, PrimStep(), S, numDrones(G));       // bước 0: vừa khởi tạo
+    while (S.Q.head != NIL) {
+        PrimStep s = nextStep(G, S);
+        number++;
+        printStep(number, s, S, numDrones(G) - number);
+    }
     cout << "]";
-}
-
-void printRepair(const DroneGraph& g, const RepairResult& r, const std::vector<int>& failed) {
-    cout << "\"total_drones\":" << g.size() << ",\"failed_count\":" << failed.size()
-         << ",\"detached_components\":" << r.pieces << ",\"surviving_edges_kept\":" << r.kept_edges
-         << ",\"new_bridge_edges_added\":" << r.new_edges.size()
-         << ",\"local_repair_ms\":" << r.repaired.ms << ",\"full_recompute_ms\":" << r.recomputed.ms
-         << ",\"local_repair_weight\":" << r.repaired.total_weight
-         << ",\"full_recompute_weight\":" << r.recomputed.total_weight
-         << ",\"recovered_vertices\":" << r.reconnected << ",\n\"failed_ids\":";
-    printNumbers(failed);
-    cout << ",\n\"drones\":";
-    printDrones(g);
-    cout << ",\n\"repaired_edges\":";
-    printEdges(r.repaired.edges, g);
-    cout << ",\n\"new_edges\":";
-    printEdges(r.new_edges, g);
 }

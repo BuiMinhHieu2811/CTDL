@@ -20,31 +20,40 @@ WeightModel weightModelFrom(const std::string& name) {
     return WeightModel::Euclidean;
 }
 
-DroneGraph::DroneGraph(const std::vector<Drone>& drones, double radio_range, WeightModel model, double beta)
-    : drones(drones), adj(drones.size()), radio_range(radio_range), weight_model(model), beta(beta) {}
-
-int DroneGraph::size() const { return (int)drones.size(); }
-
-double DroneGraph::distance(int u, int v) const { return distanceBetween(drones[u], drones[v]); }
-
-double DroneGraph::weight(int u, int v) const {
-    double d = distance(u, v);
-    if (weight_model == WeightModel::Euclidean) return d;
-    if (weight_model == WeightModel::RFPathLoss) return d * d;
-
-    // alpha * (d / R_max)^2 * 100  +  beta * (1/pin_u + 1/pin_v) * 10
-    double ratio = d / radio_range;
-    double battery_u = std::max(drones[u].battery, 0.15);   // pin dưới 15% coi như 15%
-    double battery_v = std::max(drones[v].battery, 0.15);
-    double alpha = 1.0 - beta;
-    return alpha * (ratio * ratio) * 100.0 + beta * (1.0 / battery_u + 1.0 / battery_v) * 10.0;
+DroneGraph makeGraph(const std::vector<Drone>& drones, double radio_range, WeightModel model, double beta) {
+    DroneGraph G;
+    G.drones = drones;
+    G.adj.resize(drones.size());
+    G.radio_range = radio_range;
+    G.weight_model = model;
+    G.beta = beta;
+    return G;
 }
 
-void DroneGraph::addEdge(int u, int v) {
-    double w = weight(u, v);
-    adj[u].push_back({v, w});
-    adj[v].push_back({u, w});
-    num_edges++;
+int numDrones(const DroneGraph& G) { return G.drones.size(); }
+
+double distanceBetween(const DroneGraph& G, int u, int v) {
+    return distanceBetween(G.drones[u], G.drones[v]);
+}
+
+double edgeWeight(const DroneGraph& G, int u, int v) {
+    double d = distanceBetween(G, u, v);
+    if (G.weight_model == WeightModel::Euclidean) return d;
+    if (G.weight_model == WeightModel::RFPathLoss) return d * d;
+
+    // alpha * (d / R_max)^2 * 100  +  beta * (1/pin_u + 1/pin_v) * 10
+    double ratio = d / G.radio_range;
+    double battery_u = std::max(G.drones[u].battery, 0.15);   // pin dưới 15% coi như 15%
+    double battery_v = std::max(G.drones[v].battery, 0.15);
+    double alpha = 1.0 - G.beta;
+    return alpha * (ratio * ratio) * 100.0 + G.beta * (1.0 / battery_u + 1.0 / battery_v) * 10.0;
+}
+
+void addEdge(DroneGraph& G, int u, int v) {
+    double w = edgeWeight(G, u, v);
+    G.adj[u].push_back({v, w});
+    G.adj[v].push_back({u, w});
+    G.num_edges++;
 }
 
 DroneGraph exampleGraph() {
@@ -57,11 +66,11 @@ DroneGraph exampleGraph() {
         {4,    10,  4, 13,  0.65},
         {5,     3, 12, 14,  0.90},
     };
-    DroneGraph g(drones, 11.0);
-    for (int u = 0; u < g.size(); u++) {
-        for (int v = u + 1; v < g.size(); v++) {
-            if (g.distance(u, v) <= g.radio_range) g.addEdge(u, v);
+    DroneGraph G = makeGraph(drones, 11.0);
+    for (int u = 0; u < numDrones(G); u++) {
+        for (int v = u + 1; v < numDrones(G); v++) {
+            if (distanceBetween(G, u, v) <= G.radio_range) addEdge(G, u, v);
         }
     }
-    return g;
+    return G;
 }

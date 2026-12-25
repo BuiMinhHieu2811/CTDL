@@ -36,16 +36,16 @@ struct DroneGraph {
     double radio_range = 30.0;                // R_max
     WeightModel weight_model = WeightModel::Euclidean;
     double beta = 0.3;                        // hệ số phần pin; hệ số phần khoảng cách alpha = 1 - beta
-
-    DroneGraph() {}
-    DroneGraph(const std::vector<Drone>& drones, double radio_range,
-               WeightModel model = WeightModel::Euclidean, double beta = 0.3);
-
-    int size() const;                         // số drone
-    double distance(int u, int v) const;      // khoảng cách giữa hai drone
-    double weight(int u, int v) const;        // trọng số cạnh, tính theo weight_model
-    void addEdge(int u, int v);
 };
+
+// Đồ thị gồm các drone đã cho, chưa có cạnh nào
+DroneGraph makeGraph(const std::vector<Drone>& drones, double radio_range,
+                     WeightModel model = WeightModel::Euclidean, double beta = 0.3);
+
+int numDrones(const DroneGraph& G);
+double distanceBetween(const DroneGraph& G, int u, int v);   // khoảng cách giữa drone u và drone v
+double edgeWeight(const DroneGraph& G, int u, int v);        // w(u, v), tính theo weight_model
+void addEdge(DroneGraph& G, int u, int v);                   // nối u với v
 
 // Ví dụ 6 drone trong mục 1.5: nối mọi cặp cách nhau không quá 11 m, được 11 cạnh
 DroneGraph exampleGraph();

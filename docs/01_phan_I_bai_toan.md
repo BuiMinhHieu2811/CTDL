@@ -147,5 +147,5 @@ D0 (Gốc, chặng 0)
 
 - **Tổng trọng số tối ưu:** $W(T) = 6 + \sqrt{41} + \sqrt{41} + 6 + \sqrt{41} = 12 + 3\sqrt{41} \approx \mathbf{31{,}2094\text{ m}}$.
 - **Các chỉ số cây:** chiều sâu lớn nhất bằng `4` chặng, bậc lớn nhất bằng `3` (tại drone $D_3$), toàn bộ `6/6` drone được kết nối.
-- **Thống kê hoạt động của đống nhị thức:** `6` phép chèn, `6` phép rút nhỏ nhất, `9` phép giảm khóa, `10` phép hợp nhất, `6` phép liên kết cây, `5` lần hoán đổi khóa khi nổi lên, `17` phép so sánh khóa và số cây gốc đồng thời tối đa là `2` (không vượt quá cận trên $\lfloor \lg_2 6 \rfloor + 1 = 3$).
+- **Thống kê hoạt động của đống nhị thức:** `6` phép chèn, `6` phép rút nhỏ nhất, `9` phép giảm khóa, `12` phép hợp nhất, `6` phép liên kết cây, `5` lần hoán đổi khóa khi nổi lên, `17` phép so sánh khóa và số cây gốc đồng thời tối đa là `2` (không vượt quá cận trên $\lfloor \lg_2 6 \rfloor + 1 = 3$).
 - **Giải thích tính tối ưu:** Ở mỗi bước, thuật toán luôn chọn cạnh có trọng số nhỏ nhất nối tập drone đã nằm trong cây với tập drone còn lại. Theo tính chất lát cắt của bài toán cây khung nhỏ nhất, mỗi cạnh được chọn đều là cạnh an toàn, do đó không tồn tại cây khung nào có tổng độ dài nhỏ hơn $31{,}2094\text{ m}$.

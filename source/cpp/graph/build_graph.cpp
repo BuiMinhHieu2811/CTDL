@@ -8,13 +8,13 @@
 #include <unordered_map>
 #include <utility>
 
-#include "disjoint_set.h"
+#include "disjoint_sets.h"
 
 // Nếu đồ thị bị tách thành nhiều mảnh: lần lượt nối một mảnh với mảnh gần nó nhất
-static void connectComponents(DroneGraph& g, DisjointSet& sets) {
-    while (sets.count() > 1) {
+static void connectComponents(DroneGraph& G, DisjointSets& sets) {
+    while (sets.count > 1) {
         std::unordered_map<int, std::vector<int>> parts;
-        for (int i = 0; i < g.size(); i++) parts[sets.find(i)].push_back(i);
+        for (int i = 0; i < numDrones(G); i++) parts[findSet(sets, i)].push_back(i);
 
         // Mỗi mảnh chỉ xét khoảng 64 drone mẫu cho nhanh
         const std::vector<int>& first = parts.begin()->second;
@@ -26,7 +26,7 @@ static void connectComponents(DroneGraph& g, DisjointSet& sets) {
             size_t step_other = std::max<size_t>(1, other.size() / 64);
             for (size_t i = 0; i < first.size(); i += step_first) {
                 for (size_t j = 0; j < other.size(); j += step_other) {
-                    double d = g.distance(first[i], other[j]);
+                    double d = distanceBetween(G, first[i], other[j]);
                     if (d < best) {
                         best = d;
                         best_u = first[i];
@@ -35,8 +35,8 @@ static void connectComponents(DroneGraph& g, DisjointSet& sets) {
                 }
             }
         }
-        g.addEdge(best_u, best_v);
-        sets.unite(best_u, best_v);
+        addEdge(G, best_u, best_v);
+        joinSets(sets, best_u, best_v);
     }
 }
 
@@ -45,8 +45,8 @@ static void connectComponents(DroneGraph& g, DisjointSet& sets) {
 // ô của nó hoặc 26 ô xung quanh, nên không phải xét tất cả n^2 cặp.
 DroneGraph buildGraph(const std::vector<Drone>& drones, double radio_range, WeightModel model,
                       int max_neighbors, double beta) {
-    DroneGraph g(drones, radio_range, model, beta);
-    DisjointSet sets(g.size());
+    DroneGraph G = makeGraph(drones, radio_range, model, beta);
+    DisjointSets sets = makeSets(numDrones(G));
 
     using Cell = std::tuple<int, int, int>;
     std::map<Cell, std::vector<int>> drones_in_cell;
@@ -55,7 +55,7 @@ DroneGraph buildGraph(const std::vector<Drone>& drones, double radio_range, Weig
         drones_in_cell[Cell(cellIndex(d.x), cellIndex(d.y), cellIndex(d.z))].push_back(d.id);
     }
 
-    for (int u = 0; u < g.size(); u++) {
+    for (int u = 0; u < numDrones(G); u++) {
         // Tìm các drone v > u nằm trong tầm sóng (v > u để mỗi cạnh chỉ xét một lần)
         std::vector<std::pair<double, int>> nearby;
         const Drone& d = drones[u];
@@ -66,7 +66,7 @@ DroneGraph buildGraph(const std::vector<Drone>& drones, double radio_range, Weig
                         Cell(cellIndex(d.x) + dx, cellIndex(d.y) + dy, cellIndex(d.z) + dz));
                     if (cell == drones_in_cell.end()) continue;
                     for (int v : cell->second) {
-                        double dist = g.distance(u, v);
+                        double dist = distanceBetween(G, u, v);
                         if (v > u && dist <= radio_range) nearby.push_back({dist, v});
                     }
                 }
@@ -79,28 +79,28 @@ DroneGraph buildGraph(const std::vector<Drone>& drones, double radio_range, Weig
             nearby.resize(max_neighbors);
         }
         for (const auto& pair : nearby) {
-            g.addEdge(u, pair.second);
-            sets.unite(u, pair.second);
+            addEdge(G, u, pair.second);
+            joinSets(sets, u, pair.second);
         }
     }
 
-    connectComponents(g, sets);
-    return g;
+    connectComponents(G, sets);
+    return G;
 }
 
 // Đồ thị ngẫu nhiên với mật độ cho trước (Thí nghiệm 2), không giới hạn tầm sóng
 DroneGraph buildDenseGraph(const std::vector<Drone>& drones, double density, unsigned seed) {
-    DroneGraph g(drones, 1000.0);
+    DroneGraph G = makeGraph(drones, 1000.0);
     std::mt19937 rng(seed);
     std::uniform_real_distribution<double> random01(0.0, 1.0);
 
     // Nối thành một chuỗi 0-1-2-... trước để chắc chắn liên thông
-    for (int i = 1; i < g.size(); i++) g.addEdge(i - 1, i);
+    for (int i = 1; i < numDrones(G); i++) addEdge(G, i - 1, i);
 
-    for (int u = 0; u < g.size(); u++) {
-        for (int v = u + 2; v < g.size(); v++) {
-            if (random01(rng) <= density) g.addEdge(u, v);
+    for (int u = 0; u < numDrones(G); u++) {
+        for (int v = u + 2; v < numDrones(G); v++) {
+            if (random01(rng) <= density) addEdge(G, u, v);
         }
     }
-    return g;
+    return G;
 }

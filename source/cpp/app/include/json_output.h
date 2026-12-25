@@ -5,12 +5,12 @@
 #include <vector>
 
 #include "drone_graph.h"
-#include "repair.h"
+#include "run_algorithm.h"
 #include "spanning_tree.h"
 
-void printDrones(const DroneGraph& g);
-void printEdges(const std::vector<TreeEdge>& edges, const DroneGraph& g);
+void printNumbers(const std::vector<int>& numbers);
+void printDrones(const DroneGraph& G);
+void printEdges(const std::vector<TreeEdge>& edges, const DroneGraph& G);
 
-void printTree(const DroneGraph& g, const SpanningTree& tree, const std::string& algorithm);
-void printTrace(const DroneGraph& g);   // vết từng bước của Prim, kèm hình dạng đống nhị thức
-void printRepair(const DroneGraph& g, const RepairResult& r, const std::vector<int>& failed);
+void printResult(const DroneGraph& G, const RunResult& R, const std::string& algorithm);
+void printTrace(const DroneGraph& G);   // vết từng bước của Prim, kèm hình dạng đống nhị thức

@@ -1,18 +1,29 @@
 # Mã nguồn: cây khung nhỏ nhất cho đàn drone bằng đống nhị thức
 
+## Cách viết
+
+Chương trình viết bằng **hàm rời**, giống mã giả trong slide:
+
+- Hàm viết **HOA** (`BINOMIAL_HEAP_UNION`, `MST_PRIM`, …) là hàm có trong slide: cùng tên, cùng tham số, cùng thứ tự các bước. Số ở cuối dòng (`// 9`) là số dòng của mã giả trong slide.
+- Hàm viết **thường** (`newNode`, `buildGraph`, `repairTree`, …) là phần tự thêm.
+- `struct` chỉ chứa dữ liệu, không có hàm bên trong.
+
+Khác slide ở bốn điểm: `MST_PRIM` không có tham số `w` vì trọng số đã nằm sẵn trong đồ thị `G`; `BINOMIAL_HEAP_DECREASE_KEY` và `BINOMIAL_HEAP_DELETE` nhận thêm bảng `node_ptr` (nút nào đang chứa drone nào); nút lấy ra khỏi đống phải `delete` vì C++ không tự thu hồi bộ nhớ; và có bộ đếm `op` để phục vụ thí nghiệm.
+
 ## Đọc theo thứ tự này
 
 Mỗi phần gồm hai file: `.cpp` ghi nội dung các hàm, còn `.h` ghi khai báo (có những hàm nào) và nằm trong thư mục con `include/`.
 
 | Thứ tự | File | Nội dung |
 |---|---|---|
-| 1 | [`cpp/heap/binomial_heap.cpp`](cpp/heap/binomial_heap.cpp) | Đống nhị thức: `insert`, `unite`, `extractMin`, `decreaseKey`, `link`, `merge`, `uniteRoots` |
-| 2 | [`cpp/mst/prim.cpp`](cpp/mst/prim.cpp) | Thuật toán Prim, hàm `prim` |
-| 3 | [`cpp/graph/include/drone_graph.h`](cpp/graph/include/drone_graph.h) và [`.cpp`](cpp/graph/drone_graph.cpp) | Drone, đồ thị, cách tính trọng số cạnh, ví dụ 6 drone |
-| 4 | [`cpp/mst/mergeable_mst.cpp`](cpp/mst/mergeable_mst.cpp) | Hợp nhất nhiều đống cạnh bằng `UNION` |
-| 5 | [`cpp/mst/repair.cpp`](cpp/mst/repair.cpp) | Khôi phục khi drone hỏng |
+| 1 | [`cpp/heap/include/binomial_heap.h`](cpp/heap/include/binomial_heap.h) | Cấu trúc của nút và của đống, danh sách các hàm |
+| 2 | [`cpp/heap/binomial_heap.cpp`](cpp/heap/binomial_heap.cpp) | Các thao tác trên đống nhị thức |
+| 3 | [`cpp/mst/prim.cpp`](cpp/mst/prim.cpp) | `MST_PRIM` |
+| 4 | [`cpp/mst/mergeable_mst.cpp`](cpp/mst/mergeable_mst.cpp) | `MST_MERGEABLE_HEAP`: hợp nhất nhiều đống cạnh bằng `UNION` |
+| 5 | [`cpp/graph/drone_graph.cpp`](cpp/graph/drone_graph.cpp) | Đồ thị, cách tính trọng số cạnh, ví dụ 6 drone |
+| 6 | [`cpp/extra/repair.cpp`](cpp/extra/repair.cpp) | Khôi phục khi drone hỏng (mục 4.3) |
 
-Các file còn lại chỉ để đối chứng (`binary_heap`, `fibonacci_heap`, `kruskal`), sinh dữ liệu (`formations`, `build_graph`), chạy thí nghiệm và xuất kết quả (`app/`).
+Hai thư mục còn lại không thuộc phần lý thuyết: `compare/` để đối chứng, `app/` để chạy thí nghiệm và xuất kết quả.
 
 ## Cây thư mục
 
@@ -22,29 +33,33 @@ source/
 ├── bin/
 │   ├── drone_mst.exe           # Chương trình chính (ví dụ từng bước, mô phỏng, đo đạc)
 │   └── test_suite.exe          # Bộ kiểm thử tự động
-├── cpp/                        # File .cpp (nội dung); file .h (khai báo) nằm trong include/
-│   ├── heap/                   # CÁC CẤU TRÚC ĐỐNG
-│   │   ├── include/            # Các file .h của thư mục này
-│   │   ├── binomial_heap.cpp   # Đống nhị thức (cấu trúc dữ liệu chính)
-│   │   ├── min_cached_heap.cpp # Biến thể lưu gốc nhỏ nhất (mục 4.4)
-│   │   ├── binary_heap.cpp     # Đống nhị phân (đối chứng)
-│   │   ├── fibonacci_heap.cpp  # Đống Fibonacci (đối chứng)
-│   │   └── heap_common.cpp     # Bộ đếm số thao tác, dùng chung cho các đống
+├── cpp/                        # File .cpp (nội dung); file .h (khai báo) nằm trong include/ của mỗi thư mục
+│   ├── heap/                   # ĐỐNG NHỊ THỨC, theo slide
+│   │   ├── binomial_heap.cpp   # MAKE, MINIMUM, LINK, MERGE, UNION, INSERT, EXTRACT-MIN, DECREASE-KEY, DELETE
+│   │   └── op_count.cpp        # Bộ đếm số thao tác
+│   ├── mst/                    # CÂY KHUNG NHỎ NHẤT, theo slide
+│   │   ├── prim.cpp            # MST_PRIM
+│   │   ├── mergeable_mst.cpp   # MST_MERGEABLE_HEAP
+│   │   ├── disjoint_sets.cpp   # Các tập V[i] không giao nhau
+│   │   └── spanning_tree.cpp   # Cây khung T và các chỉ số của cây
 │   ├── graph/                  # ĐỒ THỊ ĐÀN DRONE
-│   │   ├── include/            # Các file .h của thư mục này
 │   │   ├── drone_graph.cpp     # Drone, đồ thị, 3 hàm trọng số, ví dụ 6 drone
 │   │   ├── formations.cpp      # Sinh tọa độ cho 5 đội hình
 │   │   └── build_graph.cpp     # Dựng đồ thị từ tọa độ bằng cách chia lưới không gian
-│   ├── mst/                    # CÁC THUẬT TOÁN CÂY KHUNG
-│   │   ├── include/            # Các file .h của thư mục này
-│   │   ├── prim.cpp            # Prim, dùng được với cả 4 loại đống
-│   │   ├── mergeable_mst.cpp   # Hợp nhất nhiều đống cạnh (MST-MERGEABLE-HEAP)
-│   │   ├── kruskal.cpp         # Kruskal (đối chiếu kết quả)
-│   │   ├── repair.cpp          # Khôi phục khi drone hỏng (mục 4.3)
-│   │   ├── disjoint_set.cpp    # Tập rời nhau
-│   │   ├── spanning_tree.cpp   # Cây khung và các chỉ số của cây
-│   │   └── timer.cpp           # Đồng hồ đo thời gian
-│   ├── app/                    # Các thí nghiệm và xuất dữ liệu cho giao diện
+│   ├── compare/                # ĐỐI CHỨNG
+│   │   ├── binary_heap.cpp     # Đống nhị phân
+│   │   ├── fibonacci_heap.cpp  # Đống Fibonacci
+│   │   ├── min_cached_heap.cpp # Đống nhị thức lưu gốc nhỏ nhất (mục 4.4)
+│   │   ├── prim_compare.cpp    # Prim với ba loại đống trên
+│   │   ├── mergeable_binary.cpp # MST-MERGEABLE-HEAP với đống nhị phân
+│   │   └── kruskal.cpp         # Kruskal (đối chiếu kết quả)
+│   ├── extra/                  # PHẦN IV
+│   │   └── repair.cpp          # Khôi phục khi drone hỏng (mục 4.3)
+│   ├── app/                    # CHẠY VÀ XUẤT KẾT QUẢ
+│   │   ├── run_algorithm.cpp   # Chạy thuật toán theo tên, đo thời gian
+│   │   ├── prim_steps.cpp      # Prim chạy từng bước để minh họa
+│   │   ├── experiments.cpp     # Các thí nghiệm
+│   │   └── json_output.cpp     # Xuất dữ liệu cho giao diện
 │   ├── main.cpp                # Chương trình chính
 │   └── test_suite.cpp          # Bộ kiểm thử
 └── python/
