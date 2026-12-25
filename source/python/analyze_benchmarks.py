@@ -53,10 +53,10 @@ def main():
     df1 = pd.read_csv(exp1_path)
 
     algo_labels = {
-        "prim_binomial": ("Prim + Binomial Heap (Chuẩn Slide 9)", "#1f77b4", "o", "-"),
-        "prim_binomial_cached": ("Prim + Min-Cached Binomial Heap", "#17becf", "s", "--"),
-        "prim_binary": ("Prim + Indexed Binary Heap", "#ff7f0e", "^", "-."),
-        "prim_fibonacci": ("Prim + Fibonacci Heap", "#2ca02c", "D", ":"),
+        "prim_binomial": ("Prim + Đống nhị thức", "#1f77b4", "o", "-"),
+        "prim_binomial_cached": ("Prim + Đống nhị thức lưu gốc nhỏ nhất", "#17becf", "s", "--"),
+        "prim_binary": ("Prim + Đống nhị phân", "#ff7f0e", "^", "-."),
+        "prim_fibonacci": ("Prim + Đống Fibonacci", "#2ca02c", "D", ":"),
     }
 
     fig, ax = plt.subplots(figsize=(8.5, 5.2))
@@ -67,8 +67,8 @@ def main():
             label=label, color=color, marker=marker, linestyle=ls,
             linewidth=2.0, markersize=6, capsize=3
         )
-    ax.set_title("Thí nghiệm 1: Thời gian chạy Prim trên Đàn Drone 3D thưa (N = 100 → 10.000)")
-    ax.set_xlabel("Số lượng drone |V| (đội hình 3D Sphere)")
+    ax.set_title("Thí nghiệm 1: Thời gian chạy Prim trên đàn drone 3D thưa (N = 100 → 10.000)")
+    ax.set_xlabel("Số lượng drone |V| (đội hình cầu 3D)")
     ax.set_ylabel("Thời gian thực thi trung bình (ms)")
     ax.grid(True)
     ax.legend(loc="upper left")
@@ -79,9 +79,9 @@ def main():
     # Hình 2: Đối chứng Thực nghiệm vs Lý thuyết O((|V|+|E|) lg |V|)
     sub_b = df1[df1["algorithm"] == "prim_binomial"].sort_values("N").copy()
     sub_b["theory_ops"] = (sub_b["N"] + sub_b["E"]) * np.log2(sub_b["N"])
-    sub_b["c_ratio"] = sub_b["mean_ms"] / sub_b["theory_ops"] * 1e6  # nano-giây / đơn vị lý thuyết
+    sub_b["c_ratio"] = sub_b["median_ms"] / sub_b["theory_ops"] * 1e6  # nano-giây / đơn vị lý thuyết
     slope, intercept, r2, y_pred = linear_fit_r2(
-        sub_b["theory_ops"].to_numpy(), sub_b["mean_ms"].to_numpy()
+        sub_b["theory_ops"].to_numpy(), sub_b["median_ms"].to_numpy()
     )
 
     summary["exp1_prim_binomial_r2"] = round(r2, 6)
@@ -91,13 +91,13 @@ def main():
     summary["exp1_c_ratio_std_ns"] = round(float(sub_b[sub_b["N"] >= 500]["c_ratio"].std()), 3)
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.2, 4.8))
-    ax1.plot(sub_b["theory_ops"] / 1e6, sub_b["mean_ms"], "o", color="#1f77b4",
-             markersize=7, label="Thực nghiệm (Prim + Binomial Heap)")
+    ax1.plot(sub_b["theory_ops"] / 1e6, sub_b["median_ms"], "o", color="#1f77b4",
+             markersize=7, label="Thực nghiệm (trung vị, Prim + Đống nhị thức)")
     ax1.plot(sub_b["theory_ops"] / 1e6, y_pred, "--", color="#d62728", linewidth=2.0,
              label=f"Khớp tuyến tính lý thuyết ($R^2 = {r2:.5f}$)")
     ax1.set_title("(a) Đối chứng T(N) với (|V| + |E|) lg₂|V|")
     ax1.set_xlabel("Độ phức tạp lý thuyết (|V| + |E|)·lg₂|V|  (× 10⁶)")
-    ax1.set_ylabel("Thời gian thực thi trung bình (ms)")
+    ax1.set_ylabel("Thời gian thực thi trung vị (ms)")
     ax1.grid(True)
     ax1.legend()
 
@@ -148,24 +148,24 @@ def main():
     b_u = df3a[df3a["heap_type"] == "binomial"].sort_values("total_elements")
     a_u = df3a[df3a["heap_type"] == "binary"].sort_values("total_elements")
     ax1.errorbar(b_u["total_elements"], b_u["mean_ms"], yerr=b_u["std_ms"],
-                 label="Binomial Heap — UNION O(lg n)", color="#1f77b4", marker="o", linewidth=2.2, capsize=3)
+                 label="Đống nhị thức — UNION O(lg n)", color="#1f77b4", marker="o", linewidth=2.2, capsize=3)
     ax1.errorbar(a_u["total_elements"], a_u["mean_ms"], yerr=a_u["std_ms"],
-                 label="Binary Heap — UNION Θ(n)", color="#d62728", marker="^", linestyle="--", linewidth=2.2, capsize=3)
-    ax1.set_title("(a) Micro-benchmark hợp nhất các cụm Heap (UNION)")
+                 label="Đống nhị phân — UNION Θ(n)", color="#d62728", marker="^", linestyle="--", linewidth=2.2, capsize=3)
+    ax1.set_title("(a) Thử nghiệm hợp nhất các cụm đống (UNION)")
     ax1.set_xlabel("Tổng số phần tử sau hợp nhất (mỗi cụm 50 phần tử)")
-    ax1.set_ylabel("Tổng thời gian UNION (ms)")
+    ax1.set_ylabel("Tổng thời gian hợp nhất (ms)")
     ax1.grid(True)
     ax1.legend()
 
     mb = df3b[df3b["algorithm"] == "mst_mergeable_binomial"].sort_values("N")
     ma = df3b[df3b["algorithm"] == "mst_mergeable_binary"].sort_values("N")
     ax2.errorbar(mb["N"], mb["mean_ms"], yerr=mb["std_ms"],
-                 label="MST-Mergeable-Heap (Binomial Heap)", color="#1f77b4", marker="o", linewidth=2.2, capsize=3)
+                 label="Hợp nhất cây khung (Đống nhị thức)", color="#1f77b4", marker="o", linewidth=2.2, capsize=3)
     ax2.errorbar(ma["N"], ma["mean_ms"], yerr=ma["std_ms"],
-                 label="MST-Mergeable-Heap (Binary Heap)", color="#d62728", marker="^", linestyle="--", linewidth=2.2, capsize=3)
-    ax2.set_title("(b) MST-Mergeable-Heap (Slide 38) trên đàn đa cụm")
+                 label="Hợp nhất cây khung (Đống nhị phân)", color="#d62728", marker="^", linestyle="--", linewidth=2.2, capsize=3)
+    ax2.set_title("(b) Thuật toán hợp nhất nhiều đống cạnh trên đàn đa cụm")
     ax2.set_xlabel("Số lượng drone |V| (6 tiểu đội)")
-    ax2.set_ylabel("Thời gian tìm MST trung bình (ms)")
+    ax2.set_ylabel("Thời gian tìm cây khung nhỏ nhất (ms)")
     ax2.grid(True)
     ax2.legend()
 
@@ -184,10 +184,10 @@ def main():
     df4a = pd.read_csv(results_dir / "exp4a_binomial_properties.csv").sort_values("N")
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.2, 4.7))
     ax1.plot(df4a["N"], df4a["theory_max_trees"], "r--", linewidth=2.0,
-             label="Cận trên lý thuyết ⌊lg₂ N⌋ + 1 (Slide 14)")
+             label="Cận trên lý thuyết ⌊lg₂ N⌋ + 1")
     ax1.plot(df4a["N"], df4a["observed_max_trees"], "bo-", linewidth=2.0, markersize=6,
-             label="Số cây tối đa đo được trong root-list")
-    ax1.set_title("(a) Số cây nhị thức tối đa trong Binomial Heap")
+             label="Số cây tối đa đo được trong danh sách gốc")
+    ax1.set_title("(a) Số cây nhị thức tối đa trong đống nhị thức")
     ax1.set_xlabel("Số phần tử N")
     ax1.set_ylabel("Số cây trong danh sách gốc")
     ax1.set_xscale("log")
@@ -195,14 +195,17 @@ def main():
     ax1.legend()
 
     ax2.plot(df4a["N"], df4a["avg_links_per_insert"], "gs-", linewidth=2.0, markersize=6,
-             label="Số phép BINOMIAL-LINK / lần INSERT")
+             label="Số phép liên kết trung bình / lần chèn")
     ax2.axhline(1.0, color="#d62728", linestyle="--", linewidth=1.8,
-                label="Cận trên khấu hao lý thuyết = 1.0 (O(1) amortized)")
-    ax2.set_title("(b) Kiểm chứng chi phí khấu hao O(1) của INSERT")
+                label="Cận trên số phép liên kết = 1,0")
+    ax2.plot(df4a["N"], df4a["avg_union_steps_per_insert"], "bo-", linewidth=2.0, markersize=6,
+             label="Số vòng lặp UNION trung bình / lần chèn")
+    ax2.plot(df4a["N"], np.log2(df4a["N"]) / 2, "k:", linewidth=1.8, label="(lg₂ N) / 2")
+    ax2.set_title("(b) Chi phí trung bình của thao tác chèn")
     ax2.set_xlabel("Số phần tử chèn liên tiếp N")
-    ax2.set_ylabel("Trung bình BINOMIAL-LINK / INSERT")
+    ax2.set_ylabel("Số thao tác trung bình / lần chèn")
     ax2.set_xscale("log")
-    ax2.set_ylim(0.5, 1.15)
+    ax2.set_ylim(0, 9)
     ax2.grid(True, which="both")
     ax2.legend()
 
@@ -221,9 +224,9 @@ def main():
     x = np.arange(len(ns))
     w = 0.25
     wm_meta = [
-        ("euclidean", "Euclid thuần d(u,v)", "#7f7f7f"),
-        ("rf_pathloss", "Suy hao RF d(u,v)²", "#ff7f0e"),
-        ("energy_battery", "Energy + Battery Aware (Đề xuất)", "#2ca02c"),
+        ("euclidean", "Khoảng cách Euclid d(u,v)", "#7f7f7f"),
+        ("rf_pathloss", "Suy hao sóng d(u,v)²", "#ff7f0e"),
+        ("energy_battery", "Kết hợp khoảng cách & pin (Đề xuất)", "#2ca02c"),
     ]
     for idx, (wm, lbl, col) in enumerate(wm_meta):
         vals = [float(df4b[(df4b["N"] == n) & (df4b["weight_model"] == wm)]["low_batt_relay_count"].iloc[0]) for n in ns]
@@ -240,9 +243,9 @@ def main():
     x2 = np.arange(len(sub_f))
     w2 = 0.34
     ax2.bar(x2 - w2 / 2, sub_f["local_repair_ms"], width=w2,
-            label="Khôi phục cục bộ (Binomial Heap)", color="#1f77b4")
+            label="Khôi phục cục bộ (Đống nhị thức)", color="#1f77b4")
     ax2.bar(x2 + w2 / 2, sub_f["full_recompute_ms"], width=w2,
-            label="Chạy lại Prim toàn phần", color="#d62728")
+            label="Chạy lại Prim toàn đàn", color="#d62728")
     ax2.set_xticks(x2)
     ax2.set_xticklabels([f"{p:.1f}%" for p in sub_f["fail_pct"]])
     ax2.set_title("(b) Thời gian khôi phục khi hỏng drone (N = 5.000)")

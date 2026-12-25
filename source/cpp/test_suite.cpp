@@ -240,6 +240,24 @@ void test_edge_cases() {
     std::cout << "[PASS] Edge cases (N=1, disconnected MSF, dynamic fault recovery)\n";
 }
 
+// Test 5: Bo dem so sanh khoa va tap canh cua vi du 6 drone
+void test_counters_and_example() {
+    // Chi INSERT: moi phep LINK ung voi dung 1 phep so sanh khoa (N - so bit 1 cua N)
+    BinomialHeap<int> H;
+    for (int i = 0; i < 1000; ++i) H.insert(static_cast<double>((i * 7919) % 1000), i);
+    check(H.stats().num_links == 994, "1000 inserts should perform 994 links");
+    check(H.stats().num_comparisons == H.stats().num_links, "Key comparisons must exclude degree comparisons");
+
+    // Tap canh vi du = dung cac cap co khoang cach <= R_max
+    DroneGraph g = create_example6_graph();
+    size_t in_range = 0;
+    for (int i = 0; i < 6; ++i)
+        for (int j = i + 1; j < 6; ++j)
+            if (DroneGraph::euclidean_dist(g.drones[i], g.drones[j]) <= g.radio_range) in_range++;
+    check(in_range == g.num_edges, "Example6 edge set must equal all pairs within R_max");
+    std::cout << "[PASS] Key-comparison counter and example6 edge set\n";
+}
+
 int main() {
     std::cout << "=== Running Drone Swarm Binomial Heap MST Test Suite ===\n";
     test_binomial_heap_fuzz<false>("BinomialHeap (Standard Slide 9)");
@@ -247,6 +265,7 @@ int main() {
     test_binomial_union();
     test_mst_cross_verification();
     test_edge_cases();
+    test_counters_and_example();
     std::cout << "=== ALL TESTS PASSED SUCCESSFULLY ===\n";
     return 0;
 }

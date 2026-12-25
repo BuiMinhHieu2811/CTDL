@@ -179,7 +179,7 @@ public:
         Node* next_x = x->sibling;
 
         while (next_x != nullptr) {
-            stats_.num_comparisons++;
+            stats_.num_union_steps++;  // so sanh bac, khong phai so sanh khoa
             // Truong hop 1 va 2 (Slide 22a, 22b):
             // degree[x] != degree[next-x] hoac co 3 cay lien tiep cung bac
             if ((x->degree != next_x->degree) ||
@@ -212,7 +212,8 @@ public:
         }
     }
 
-    // BINOMIAL-HEAP-INSERT(H, x) - O(lg n) worst-case, O(1) amortized (Slide 28)
+    // BINOMIAL-HEAP-INSERT(H, x) - O(lg n) (Slide 28)
+    // So phep LINK khau hao la O(1), nhung UNION van duyet het danh sach goc nen tong chi phi la O(lg n)
     Node* insert(double key, const T& value) {
         stats_.num_inserts++;
         Node* x = new Node(key, value);
@@ -326,6 +327,7 @@ public:
         }
 
         if (CacheMin && y->p == nullptr) {
+            if (min_cache_ != nullptr) stats_.num_comparisons++;
             if (min_cache_ == nullptr || y->key < min_cache_->key) {
                 min_cache_ = y;
             }
@@ -482,6 +484,7 @@ private:
         min_cache_ = nullptr;
         Node* cur = head_;
         while (cur != nullptr) {
+            if (min_cache_ != nullptr) stats_.num_comparisons++;
             if (min_cache_ == nullptr || cur->key < min_cache_->key) {
                 min_cache_ = cur;
             }

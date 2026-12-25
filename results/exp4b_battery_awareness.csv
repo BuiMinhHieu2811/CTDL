@@ -1,6 +1,6 @@
 N,weight_model,total_distance,max_hop_depth,max_degree,low_batt_avg_degree,low_batt_max_degree,low_batt_relay_count
-500,euclidean,6501.285,103,3,2.0172,3,57
-500,rf_pathloss,6501.285,103,3,2.0172,3,57
+500,euclidean,6501.285,103,3,2.0000,3,56
+500,rf_pathloss,6501.285,103,3,2.0000,3,56
 500,energy_battery,6580.613,51,4,1.0345,2,2
 1000,euclidean,12865.354,137,3,1.9574,3,130
 1000,rf_pathloss,12865.354,137,3,1.9574,3,130

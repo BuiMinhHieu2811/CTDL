@@ -452,7 +452,7 @@ def main():
             ("fig2_theory_vs_empirical.png", "Hình 2: Đối chứng Thực nghiệm vs Lý thuyết O((|V|+|E|) lg|V|) và tỉ số chuẩn hóa c(N)"),
             ("fig3_density_impact.png", "Hình 3: Ảnh hưởng mật độ đồ thị (Thưa → Dày, Slide 4)"),
             ("fig4_union_advantage.png", "Hình 4: Ưu thế vượt trội của thao tác UNION trên Binomial Heap vs Binary Heap"),
-            ("fig5_binomial_properties.png", "Hình 5: Kiểm chứng số cây tối đa ≤ ⌊lg N⌋ + 1 và chi phí khấu hao O(1) của INSERT"),
+            ("fig5_binomial_properties.png", "Hình 5: Kiểm chứng số cây tối đa ≤ ⌊lg N⌋ + 1 và chi phí trung bình của INSERT"),
             ("fig6_creativity_battery_fault.png", "Hình 6: Hiệu quả mô hình Energy-Battery Aware & Khôi phục sự cố động"),
         ]
         for fname, caption in chart_files:

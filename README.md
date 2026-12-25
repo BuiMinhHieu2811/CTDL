@@ -18,6 +18,7 @@ Bài tập lớn môn **Cấu trúc dữ liệu và Thuật toán nâng cao** (B
 powershell -ExecutionPolicy Bypass -File .\source\build.ps1
 .\source\bin\test_suite.exe
 .\source\bin\drone_mst.exe --mode benchmark --out .\results
+.\source\bin\drone_mst.exe --mode battery --out .\results   # chi chay lai Bang 4.2 (khong do thoi gian)
 
 pip install -r .\source\python\requirements.txt
 python .\source\python\analyze_benchmarks.py .\results

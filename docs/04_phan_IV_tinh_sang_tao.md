@@ -1,92 +1,113 @@
 # PHẦN IV. TÍNH SÁNG TẠO CỦA GIẢI PHÁP
 
-Ở bậc Thạc sĩ, giá trị của bài tập lớn không chỉ dừng lại ở việc cài đặt đúng cấu trúc dữ liệu **Binomial Heap** và chạy thuật toán **Prim** cơ bản, mà cần giải quyết các thách thức thực tế của **mạng truyền thông đàn drone** và chứng minh được **ưu thế đặc trưng** của cấu trúc dữ liệu đã chọn. Nhóm triển khai **4 điểm sáng tạo cốt lõi** đi kèm số liệu thực nghiệm kiểm chứng đầy đủ.
+Bên cạnh việc cài đặt đầy đủ cấu trúc đống nhị thức và thuật toán Prim chuẩn, giải pháp được mở rộng theo bốn hướng thực tiễn gắn liền với bài toán điều khiển các đàn drone trong lễ trình diễn, đi kèm thực nghiệm định lượng rõ ràng.
 
 ---
 
-## 4.1. Sáng tạo 1: Hợp nhất Đa tiểu đội Drone (*Multi-Cluster Swarm Merge*) — Khai thác trọn vẹn `UNION` $O(\lg n)$
+## 4.1. Kết hợp Prim với thuật toán hợp nhất đống cạnh khai thác `UNION`
 
-- **Vấn đề đặt ra:** Nếu chỉ chạy Prim thuần từ 1 đỉnh gốc, phép toán đặc trưng nhất của Binomial Heap là `UNION` ($O(\lg n)$) chỉ được gọi ẩn bên trong `INSERT` và `EXTRACT-MIN`, làm mờ đi lợi thế rõ rệt so với Binary Heap ($\Theta(n)$).
-- **Giải pháp sáng tạo:** Gắn kết liền mạch cả hai mạch thuật toán trong `Lecture 9-BinomHeaps.ppt` (**Prim ở Slides 3–4** và **`MST-MERGEABLE-HEAP` ở Slides 37–38**) vào bài toán thực tế khi hàng nghìn drone được triển khai từ $K$ bãi đáp/tiểu đội cất cánh độc lập rồi bay hội tụ trên không trung. Mỗi tiểu đội quản lý đống cạnh biên bằng một `BinomialHeap` riêng; khi hội tụ, các đống được hợp nhất trực tiếp bằng **`BINOMIAL-HEAP-UNION`** thay vì phải xây dựng lại toàn bộ đống mảng.
-- **Kết quả kiểm chứng:** Như đã trình bày tại Thí nghiệm 3 (Hình 4), khi hợp nhất 800 cụm thành $40.000$ phần tử, Binomial Heap đạt tốc độ nhanh gấp **`262,8 lần`** so với Binary Heap (`0,43 ms` vs `112,89 ms`) và giảm **`1.649 lần`** số phép so sánh khóa.
+Trong bài toán tìm cây khung từ một drone gốc bằng thuật toán Prim thuần túy, thao tác đặc trưng nhất của đống nhị thức là phép hợp nhất `UNION` ($O(\lg n)$) chỉ được gọi ngầm bên trong `INSERT` và `EXTRACT-MIN`, chưa bộc lộ hết ưu thế so với đống nhị phân ($\Theta(n)$).
+
+Giải pháp vì vậy cài đặt đồng thời hai hướng tiếp cận trên cùng một cấu trúc đống: **Prim** để dựng cây truyền lệnh từ drone gốc, và **thuật toán hợp nhất nhiều đống cạnh (`MST-MERGEABLE-HEAP`)**, trong đó mỗi thành phần liên thông giữ các cạnh của mình trong một đống nhị thức riêng và hai đống được gộp trực tiếp bằng `BINOMIAL-HEAP-UNION` mỗi khi hai thành phần nối với nhau. Thuật toán thứ hai không cần drone gốc và trả về rừng khung nhỏ nhất khi đàn chưa liên thông, nên phù hợp với kịch bản nhiều nhóm drone bay hội tụ.
+
+Kết quả thực nghiệm ở Phần III cho thấy rõ cả ưu điểm lẫn giới hạn của hướng này:
+- **Riêng phép `UNION`:** khi gộp tuần tự `800` cụm (tổng `40.000` phần tử, Thí nghiệm 3A), đống nhị thức nhanh hơn đống nhị phân **`93,0 lần`** và giảm **`6.704 lần`** số phép so sánh khóa. Mức chênh này tính so với đống nhị phân dựng lại toàn bộ mảng ở mỗi bước; nếu đống nhị phân chèn từng phần tử của cụm nhỏ vào cụm lớn thì khoảng cách sẽ thu hẹp đáng kể.
+- **Toàn bộ thuật toán tìm cây khung (Thí nghiệm 3B):** đống nhị thức cần ít phép so sánh khóa hơn `3,2–5,0 lần` nhưng không nhanh hơn về thời gian; tại $N = 4.000$ đống nhị phân vẫn nhanh hơn (`37,28 ms` so với `50,77 ms`). Lợi thế về số phép so sánh chỉ chuyển thành lợi thế thời gian khi phép so sánh đắt hoặc khi phải gộp nhiều cụm nhỏ vào một đống lớn.
+- **Phạm vi cài đặt hiện tại:** thuật toán khởi đầu từ từng drone riêng lẻ; các nhóm cất cánh thể hiện qua vị trí hình học của drone chứ chưa được dùng để dựng sẵn cây khung và đống cạnh cho từng nhóm trước khi gộp.
 
 ---
 
-## 4.2. Sáng tạo 2: Mô hình Trọng số Đa tiêu chí Nhận thức Năng lượng RF & Pin (*Energy & Battery-Aware*)
+## 4.2. Mô hình trọng số kết hợp khoảng cách truyền sóng và dung lượng pin
 
-- **Vấn đề đặt ra:** Hàm trọng số khoảng cách Euclid thuần $w(u, v) = d(u, v)$ chỉ tối ưu chiều dài liên kết, dễ buộc các drone còn ít pin (ví dụ $< 35\%$) làm nút trung chuyển gánh nhiều nhánh con — gây nguy cơ sập nguồn sớm và làm đứt gãy cả một nhánh lớn của đàn drone.
-- **Giải pháp sáng tạo:** Thiết kế hàm trọng số tích hợp suy hao truyền sóng không gian tự do Friis ($\propto d^2$) và hệ số phạt năng lượng pin còn lại:
-  $$w(u, v) = \alpha \left(\frac{d(u, v)}{R_{\max}}\right)^2 \cdot 100 + \beta \left(\frac{1}{b_u} + \frac{1}{b_v}\right) \cdot 10 \qquad (\alpha = 0{,}7,\; \beta = 0{,}3)$$
-  Thuật toán **Prim + Binomial Heap** vẫn giữ nguyên cấu trúc và độ phức tạp $O((|V|+|E|)\lg|V|)$, nhưng tự động "lái" các đường trục chuyển tiếp qua những drone còn nhiều pin và đẩy các drone pin yếu ra vị trí nút lá (bậc 1).
-- **Kết quả thực nghiệm ([`../results/exp4b_battery_awareness.csv`](../results/exp4b_battery_awareness.csv)):**
+Nếu chỉ dùng hàm trọng số khoảng cách Euclid thuần $w(u, v) = d(u, v)$, cây khung nhỏ nhất có thể đặt những drone còn ít pin (dưới $35\%$) vào vị trí nút trung chuyển gánh nhiều nhánh con. Khi một nút trung chuyển như vậy hết pin sớm, toàn bộ nhánh drone phía sau sẽ bị mất liên lạc.
 
-| $N$ | Mô hình trọng số | Tổng khoảng cách (m) | Max Hop từ gốc | Bậc TB drone pin yếu ($<35\%$) | Số drone pin yếu làm trung chuyển (bậc $\ge 2$) | Mức giảm relay pin yếu |
+**Giải pháp đề xuất:** Bổ sung yếu tố dung lượng pin vào hàm trọng số cạnh cùng với thành phần suy hao sóng theo bình phương khoảng cách:
+$$w(u, v) = \alpha \left(\frac{d(u, v)}{R_{\max}}\right)^2 \cdot 100 + \beta \left(\frac{1}{\max(b_u,\, 0{,}15)} + \frac{1}{\max(b_v,\, 0{,}15)}\right) \cdot 10 \qquad (\alpha = 0{,}7,\; \beta = 0{,}3)$$
+
+*Lưu ý về mặt toán học:* Nếu chỉ xét riêng suy hao sóng $w(u, v) = d(u, v)^2$ mà chưa cộng thêm thành phần pin, thì vì phép bình phương $d \mapsto d^2$ là hàm tăng nghiêm ngặt trên tập số dương nên thứ tự so sánh trọng số giữa mọi cặp cạnh không hề thay đổi — do đó cây khung nhỏ nhất tìm được với $d^2$ hoàn toàn trùng khớp với cây khung của khoảng cách Euclid $d$ (thể hiện rõ qua hai cột bằng nhau trên Hình 6a). Tuy nhiên, khi kết hợp tuyến tính với thành phần phạt pin $\beta(1/b_u + 1/b_v)$, bình phương khoảng cách đóng vai trò điều chỉnh sự đánh đổi phi tuyến: các cạnh quá dài bị phạt mạnh, đồng thời các drone pin yếu bị đẩy ra vị trí nút lá (bậc 1) thay vì gánh tải trung chuyển, trong khi thuật toán Prim dùng đống nhị thức vẫn giữ nguyên cấu trúc và độ phức tạp $O((|V|+|E|)\lg |V|)$.
+
+**Ý nghĩa của thành phần pin:** Cộng thành phần phạt pin trên toàn bộ cây $T$, mỗi drone $v$ được tính đúng một lần cho mỗi cạnh kề với nó, nên:
+$$\sum_{(u,v) \in E_T} \left(\frac{1}{b_u} + \frac{1}{b_v}\right) = \sum_{v \in V} \frac{\deg_T(v)}{b_v}$$
+(với $b_v$ đã lấy ngưỡng sàn $0{,}15$). Như vậy, cực tiểu tổng trọng số đồng nghĩa với việc hạn chế bậc của các drone pin yếu, đúng với mục tiêu đặt ra mà vẫn giữ nguyên bài toán cây khung nhỏ nhất.
+
+**Bảng 4.1.** So sánh hiệu quả bảo vệ drone pin yếu ($< 35\%$) giữa trọng số khoảng cách thuần và mô hình đề xuất trên đội hình cầu ($\beta = 0{,}3$):
+
+| Quy mô $N$ | Cách tính trọng số | Tổng độ dài liên kết (m) | Chiều sâu lớn nhất (chặng) | Bậc TB drone pin yếu | Số drone pin yếu làm trung chuyển (bậc $\ge 2$) | Mức giảm nút trung chuyển pin yếu |
 |---:|---|---:|---:|---:|---:|---:|
-| 500 | Euclid thuần | 6.501,3 | 103 | 2,02 | 57 | — |
-| 500 | **Energy + Battery** | 6.580,6 (`+1,22%`) | **51** (`-50,5%`) | **1,03** | **2** | **-96,5%** |
-| 1.000 | Euclid thuần | 12.865,4 | 137 | 1,96 | 130 | — |
-| 1.000 | **Energy + Battery** | 13.051,6 (`+1,45%`) | **102** (`-25,5%`) | **1,09** | **13** | **-90,0%** |
-| 2.000 | Euclid thuần | 25.860,8 | 238 | 1,99 | 268 | — |
-| 2.000 | **Energy + Battery** | 26.209,6 (`+1,35%`) | **187** (`-21,4%`) | **1,10** | **28** | **-89,6%** |
-| **5.000** | Euclid thuần | 64.815,9 | 417 | 1,99 | 645 | — |
-| **5.000** | **Energy + Battery** | **65.770,6 (`+1,47%`)** | **212 (`-49,2%`)** | **1,06** | **42** | **-93,5%** |
+| 500 | Khoảng cách Euclid | 6.501,3 | 103 | 2,00 | 56 | — |
+| 500 | **Kết hợp khoảng cách & pin** | 6.580,6 (`+1,22%`) | **51** (`-50,5%`) | **1,03** | **2** | **-96,4%** |
+| 1.000 | Khoảng cách Euclid | 12.865,4 | 137 | 1,96 | 130 | — |
+| 1.000 | **Kết hợp khoảng cách & pin** | 13.051,6 (`+1,45%`) | **102** (`-25,5%`) | **1,09** | **13** | **-90,0%** |
+| 2.000 | Khoảng cách Euclid | 25.860,8 | 238 | 1,99 | 268 | — |
+| 2.000 | **Kết hợp khoảng cách & pin** | 26.209,6 (`+1,35%`) | **187** (`-21,4%`) | **1,10** | **28** | **-89,6%** |
+| **5.000** | Khoảng cách Euclid | 64.815,9 | 417 | 1,99 | 645 | — |
+| **5.000** | **Kết hợp khoảng cách & pin** | **65.770,6 (`+1,47%`)** | **212 (`-49,2%`)** | **1,06** | **42** | **-93,5%** |
 
-*Điểm nổi bật kép:* Không chỉ giảm tới **`89,6% – 96,5%`** số drone pin yếu phải gánh tải chuyển tiếp (bậc trung bình ép sát về `1,06` — gần như thuần nút lá!), mô hình đề xuất còn giúp **cắt giảm `21% – 50%` chiều sâu cây (`max_hop_depth`)**, rút ngắn gần một nửa độ trễ truyền lệnh đồng bộ toàn đàn mà chỉ đánh đổi **`< 1,5%`** tổng chiều dài liên kết!
+*Nhận xét trên đội hình cầu:* Mô hình đề xuất giảm được **`89,6% – 96,4%`** số drone pin yếu phải làm nút trung chuyển (đưa bậc trung bình của nhóm pin yếu từ `~2,0` xuống khoảng `1,03–1,10`, tức hầu hết đều trở thành nút lá), trong khi tổng chiều dài liên kết chỉ tăng **dưới `1,5%`**.
 
----
+**Độ bền vững trên các đội hình khác.** Bảng 4.1 chỉ xét một đội hình với một bộ dữ liệu cho mỗi quy mô. Để kiểm tra kết quả có phụ thuộc hình dạng đội bay hay không, thí nghiệm được lặp lại trên cả 5 đội hình, mỗi đội hình 20 bộ dữ liệu sinh ngẫu nhiên, với ba mức trọng số pin $\beta$ (và $\alpha = 1 - \beta$).
 
-## 4.3. Sáng tạo 3: Cơ chế Tự phục hồi Động khi Drone gặp Sự cố (*Dynamic Fault Recovery*)
+**Bảng 4.2.** Hiệu quả của mô hình trọng số pin theo đội hình và hệ số $\beta$ ($N = 1.000$, trung bình 20 bộ dữ liệu, so với trọng số khoảng cách thuần; cột cuối ghi thêm giá trị nhỏ nhất và lớn nhất):
 
-- **Vấn đề đặt ra:** Khi $0{,}5\% \text{–} 5\%$ drone gặp sự cố giữa màn trình diễn, cây MST bị tách thành nhiều thành phần rời nhau cần được khâu nối lại ngay lập tức.
-- **Giải pháp sáng tạo:** Tận dụng tính chất lát cắt (*Cut Property*) và `BinomialHeap` cục bộ: giữ nguyên toàn bộ các cạnh MST còn sống sót, xác định các thành phần bị tách bằng DSU, chỉ nạp các cạnh cầu nối khác thành phần vào một `BinomialHeap` và rút cạnh nhẹ nhất nối lại thành cây khung hoàn chỉnh (*Incremental Local Repair*).
-- **Kết quả thực nghiệm ([`../results/exp4c_fault_recovery.csv`](../results/exp4c_fault_recovery.csv)):**
+| Đội hình | $\beta$ | Số drone pin yếu làm trung chuyển | Thay đổi | Tổng độ dài liên kết | Chiều sâu cây [nhỏ nhất; lớn nhất] |
+|---|---:|---:|---:|---:|---:|
+| Cầu | 0,3 | 128,8 → 14,2 | −88,9% | +1,4% | −25,6% [−47,5; +2,9] |
+|  | 0,6 | 128,8 → 0,1 | −100,0% | +4,1% | −24,0% [−50,4; +0,0] |
+|  | 0,9 | 128,8 → 0,0 | −100,0% | +12,1% | −32,4% [−51,1; −10,2] |
+| Lưới lập phương | 0,3 | 93,8 → 0,5 | −99,5% | +1,1% | −20,4% [−52,9; +15,6] |
+|  | 0,6 | 93,8 → 0,1 | −99,9% | +2,2% | −29,6% [−60,0; +25,6] |
+|  | 0,9 | 93,8 → 0,0 | −100,0% | +7,6% | −35,9% [−64,3; −3,9] |
+| Đa cụm | 0,3 | 98,0 → 4,3 | −95,6% | +12,2% | −26,0% [−51,3; +11,6] |
+|  | 0,6 | 98,0 → 0,2 | −99,8% | +27,8% | −44,2% [−67,7; −15,2] |
+|  | 0,9 | 98,0 → 0,1 | −100,0% | +64,9% | −61,5% [−79,6; −34,2] |
+| Xoắn ốc kép | 0,3 | 130,1 → 110,2 | −15,3% | +1,1% | −33,0% [−56,6; −2,4] |
+|  | 0,6 | 130,1 → 0,1 | −100,0% | +21,2% | −82,4% [−90,7; −68,3] |
+|  | 0,9 | 130,1 → 0,0 | −100,0% | +59,7% | −88,9% [−95,4; −82,2] |
+| Ngẫu nhiên | 0,3 | 96,0 → 78,5 | −18,3% | +0,3% | −6,5% [−37,0; +23,8] |
+|  | 0,6 | 96,0 → 37,2 | −61,2% | +2,5% | −3,8% [−44,6; +64,6] |
+|  | 0,9 | 96,0 → 10,6 | −89,0% | +13,1% | −30,8% [−68,5; +7,9] |
 
-| $N$ | Tỉ lệ hỏng | Drone hỏng | Thành phần tách | Cầu nối mới | Khôi phục cục bộ (ms) | Chạy lại Prim (ms) | Tăng tốc | Sai lệch trọng số vs tối ưu |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 5.000 | 0,5% | 25 | 25 | 24 | **2,667** | 8,508 | **3,19×** | **`0,000%`** |
-| 5.000 | 1,0% | 50 | 50 | 49 | **4,683** | 8,000 | **1,71×** | **`0,000%`** |
-| 5.000 | 2,0% | 100 | 96 | 95 | **9,540** | 10,278 | **1,08×** | **`0,000%`** |
-| 5.000 | 5,0% | 250 | 238 | 237 | 12,567 | **9,639** | 0,77× | **`0,000%`** |
-
-![Hiệu quả mô hình Energy-Battery Aware và Khôi phục sự cố động](../results/charts/fig6_creativity_battery_fault.png)
-
-*Phân tích sâu sắc (Hình 6b):*
-1. **Bảo toàn tính tối ưu tuyệt đối (`0,000%` sai lệch):** Do giữ lại các cạnh sống sót của MST cũ và chỉ bổ sung cạnh nhẹ nhất băng qua lát cắt, cây khung sau khôi phục **trùng khớp 100% trọng số tối ưu** với việc chạy lại Prim từ đầu trên đồ thị còn sống!
-2. **Phát hiện ngưỡng giao cắt (*Crossover Point*):** Ở quy mô hỏng nhỏ thực tế ($\le 2\%$ số drone), khôi phục cục bộ **nhanh hơn tới `3,19×`**. Tuy nhiên khi tỉ lệ hỏng vọt lên `5%` (250 drone), thao tác quét toàn bộ danh sách cạnh để lọc cạnh cầu khiến khôi phục cục bộ chạm ngưỡng giao cắt (`12,57 ms` vs `9,64 ms`) — chỉ ra rõ quy tắc chuyển mạch tối ưu trong hệ thống điều khiển thật (*lỗi $\le 2\%$ dùng sửa cục bộ, lỗi diện rộng $> 2\%$ kích hoạt tính lại Prim toàn phần*).
-
----
-
-## 4.4. Sáng tạo 4: Biến thể `Min-Cached Binomial Heap` & Công cụ Trực quan hóa kép (3D Swarm + Live Binomial Forest)
-
-1. **Cải tiến kỹ thuật `Min-Cached Binomial Heap`:** Bổ sung con trỏ `min_cache_` để giảm độ phức tạp của `MINIMUM(H)` từ **$O(\lg n)$ xuống $O(1)$** (cài đặt bằng tham số template `CacheMin` ngay trong [`binomial_heap.hpp`](../source/cpp/core/binomial_heap.hpp), không trùng lặp mã nguồn). Kết quả Thí nghiệm 1 chứng minh sự đánh đổi rất rõ: với bài toán Prim vốn chỉ gọi `EXTRACT-MIN` chứ không gọi `MINIMUM` lặp lại, `Min-Cached` có thời gian tương đương bản chuẩn (`30,8 ms` vs `26,7 ms` tại $N=10.000$), nhưng sẽ mang lại lợi thế lớn cho các ứng dụng truy vấn phần tử ưu tiên cao nhất liên tục.
-2. **Hệ thống Demo 3D tương tác & Soi cấu trúc nội tại (`source/python/app.py`):** Cho phép giảng viên trực tiếp xoay/zoom đàn drone hàng nghìn con trong không gian 3D (tô màu theo số bước nhảy *hop*, mức pin hoặc tiểu đội), **đồng thời kéo thanh trượt bước để quan sát trực tiếp Rừng cây nhị thức $B_0, B_1, B_2, \dots$** biến đổi sau từng lệnh `EXTRACT-MIN` và `DECREASE-KEY`, demo hợp nhất tiểu đội và giả lập sự cố ngay trên laptop mà **không cần Internet**.
-
----
-
-## 4.5. Tài liệu tham khảo
-
-1. **Bài giảng môn học:** `Slides/Lecture 9-BinomHeaps.ppt` và `Slides/Lecture 11-Binary, BinomHeaps-Prim-Dijkstra.ppt` — *Cấu trúc dữ liệu và Thuật toán nâng cao*.
-2. **T. H. Cormen, C. E. Leiserson, R. L. Rivest, C. Stein (CLRS)**, *Introduction to Algorithms* (3rd / 4th ed.), Chapter 19 (*Binomial Heaps* — 2nd ed. / *Fibonacci Heaps*) và Chapter 23 (*Minimum Spanning Trees*), MIT Press.
-3. **J. Vuillemin (1978)**, *"A data structure for manipulating priority queues"*, Communications of the ACM, 21(4), 309–315.
-4. **R. C. Prim (1957)**, *"Shortest connection networks and some generalizations"*, Bell System Technical Journal, 36(6), 1389–1401.
-5. **M. L. Fredman & R. E. Tarjan (1987)**, *"Fibonacci heaps and their uses in improved network optimization algorithms"*, Journal of the ACM, 34(3), 596–615.
-6. **G. D. S. Ram & K. V. S. Rao**, *Energy-aware spanning tree routing in multi-hop wireless drone/UAV swarm networks* (mô hình suy hao kênh không gian tự do Friis $P_{tx} \propto d^{\gamma}$).
+*Nhận xét:*
+- **Với $\beta = 0{,}3$, hiệu quả phụ thuộc mạnh vào đội hình.** Đội hình cầu, lưới và đa cụm giảm được `89%–99%` số nút trung chuyển pin yếu, nhưng đội hình xoắn ốc và ngẫu nhiên chỉ giảm `15%–18%`. Riêng đội hình đa cụm phải trả giá bằng `12,2%` chiều dài liên kết.
+- **Nguyên nhân nằm ở sự cân bằng giữa hai thành phần trọng số.** Trên đội hình xoắn ốc, drone xếp thành chuỗi với khoảng cách kề nhau $s \approx 6{,}9\text{ m}$. Muốn đưa một drone ra khỏi vai trò trung chuyển, phải thay một cạnh dài $s$ bằng một cạnh dài $2s$, làm trọng số tăng thêm khoảng $3 \cdot 100\alpha\,(s/R_{\max})^2 \approx 12{,}6$; trong khi phần phạt pin tiết kiệm được nhiều nhất là $10\beta\,(1/0{,}25 - 1/1) = 9$. Vì vậy cây khung gần như giữ nguyên. Khi $\beta = 0{,}6$, hai giá trị này đổi thành `7,2` và `18`, và thực nghiệm cho thấy số nút trung chuyển pin yếu giảm gần như hoàn toàn (`−100,0%`), đổi lại chiều dài liên kết tăng `21,2%`.
+- **$\beta$ là hệ số cần chọn theo đội hình**, không có một giá trị tốt cho mọi trường hợp: $\beta$ càng lớn càng bảo vệ được drone pin yếu nhưng đường truyền càng dài.
+- **Chiều sâu cây giảm trung bình nhưng không được đảm bảo.** Hàm trọng số không chứa số chặng; ở một số bộ dữ liệu chiều sâu còn tăng (tới `+23,8%` với $\beta = 0{,}3$). Do đó đây chỉ là hiệu ứng phụ, không phải mục tiêu mà mô hình tối ưu.
 
 ---
 
-## Phụ lục: Hướng dẫn chạy demo trực tiếp khi thi kết thúc môn
+## 4.3. Cơ chế khôi phục nhanh cây khung khi drone gặp sự cố
 
-```powershell
-# 1. Kiểm tra biên dịch và chạy toàn bộ bộ kiểm thử bất biến
-powershell -ExecutionPolicy Bypass -File D:\ctdl\source\build.ps1
-D:\ctdl\source\bin\test_suite.exe
+Trong thực tế biểu diễn, một tỉ lệ nhỏ drone ($0{,}5\% \text{–} 5\%$) có thể gặp sự cố kỹ thuật hoặc mất tín hiệu đột ngột. Khi các drone này rời khỏi mạng, cây khung hiện tại bị đứt thành nhiều mảnh rời nhau và cần được nối lại ngay.
 
-# 2. Chạy thử nghiệm 1 kịch bản bất kỳ từ CLI (xuất JSON)
-D:\ctdl\source\bin\drone_mst.exe --mode demo --formation sphere --n 2000 --algo prim_binomial --weight energy_battery
+**Giải pháp khôi phục cục bộ:** Thay vì hủy bỏ toàn bộ cây khung đang dùng để chạy lại Prim từ đầu, chương trình giữ nguyên toàn bộ các cạnh cũ còn hoạt động, dùng cấu trúc tập rời nhau xác định các thành phần bị tách, đưa các cạnh khả dụng nối giữa hai thành phần khác nhau vào một đống nhị thức, rồi rút dần cạnh nhẹ nhất để khâu nối lại thành một cây khung thống nhất.
 
-# 3. Khởi động giao diện Demo 3D tương tác (yêu cầu đã cài streamlit & plotly)
-pip install -r D:\ctdl\source\python\requirements.txt
-streamlit run D:\ctdl\source\python\app.py
-```
+**Chứng minh ngắn gọn tính tối ưu tuyệt đối của phương pháp khôi phục:**
+Gọi $T$ là cây khung nhỏ nhất của đồ thị ban đầu $G$, $F$ là tập drone bị hỏng, và $G' = G \setminus F$ là đồ thị gồm các drone còn sống. Xét một cạnh $e$ bất kỳ còn sống sót trong rừng $T' = T \cap E(G')$. Ta thấy $e$ không bao giờ là cạnh nặng nhất của bất kỳ chu trình $C$ nào trong $G'$ — bởi vì nếu tồn tại chu trình $C$ như vậy trong $G'$ thì chính $C$ cũng là một chu trình trong đồ thị gốc $G$, mâu thuẫn với việc $e$ thuộc cây khung nhỏ nhất $T$ của $G$. Theo tính chất chu trình của cây khung nhỏ nhất, toàn bộ rừng sống sót $T'$ chắc chắn nằm trong một cây khung nhỏ nhất nào đó của $G'$. Vì thế, khi bổ sung lần lượt các cạnh cầu nhẹ nhất nối các thành phần của $T'$ bằng đống nhị thức, cây khung thu được **luôn có tổng trọng số bằng đúng cây khung nhỏ nhất** tính lại từ đầu trên $G'$.
 
-*Gợi ý bộ câu hỏi phản biện & hướng trả lời đã chuẩn bị sẵn tại [`../plan/04_tinh_sang_tao_va_bao_ve.md`](../plan/04_tinh_sang_tao_va_bao_ve.md).*
+**Bảng 4.3.** So sánh khôi phục cục bộ và chạy lại Prim toàn đàn khi có sự cố tại $N = 5.000$ drone (xu hướng tương tự tại $N = 1.000$ và $2.000$):
+
+| Tỉ lệ hỏng | Số drone hỏng | Thành phần tách | Cầu nối thêm mới | Khôi phục cục bộ (ms) | Chạy lại Prim (ms) | Mức tăng tốc | Sai lệch trọng số so với tối ưu |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0,5% | 25 | 25 | 24 | **1,044** | 2,989 | **2,86×** | `0,000%` |
+| 1,0% | 50 | 51 | 50 | **1,449** | 3,269 | **2,26×** | `0,000%` |
+| 2,0% | 100 | 100 | 99 | **2,384** | 3,144 | **1,32×** | `0,000%` |
+| 5,0% | 250 | 242 | 241 | **3,098** | 3,282 | **1,06×** | `0,000%` |
+
+![Hiệu quả mô hình trọng số kết hợp pin và khôi phục sự cố động](../results/charts/fig6_creativity_battery_fault.png)
+
+**Hình 6.** (a) Số drone pin yếu phải làm trung chuyển trên đội hình cầu; (b) thời gian khôi phục khi có drone hỏng ($N = 5.000$)
+
+*Phân tích thực nghiệm (Hình 6b):*
+- Sai lệch trọng số bằng **`0,000%`** ở mọi mức sự cố, khớp hoàn toàn với chứng minh lý thuyết ở trên.
+- Ở tỉ lệ hỏng nhỏ thường gặp ($0{,}5\% \text{–} 2\%$), khôi phục cục bộ **nhanh hơn từ `1,32×` đến `2,86×`** (tại $N = 2.000$, mức hỏng $0{,}5\%$ đạt tới **`3,42×`**).
+- Khi tỉ lệ hỏng tăng lên đến `5%`, lợi thế tốc độ thu hẹp dần (tại mức hỏng `5%`, khôi phục cục bộ đã chậm hơn chạy lại Prim: `0,502 ms` so với `0,481 ms` ở $N = 1.000$ và `1,524 ms` so với `1,032 ms` ở $N = 2.000$) vì bước lọc cạnh cầu phải duyệt qua danh sách cạnh của đồ thị (trong khi phép đo chạy lại Prim chỉ tính riêng thời gian chạy thuật toán trên đồ thị con còn sống). Từ đây có thể rút ra quy tắc vận hành hợp lý: với sự cố nhỏ ($\le 2\%$) dùng cơ chế khôi phục cục bộ; nếu hỏng diện rộng (từ khoảng $5\%$) nên tính lại cây khung mới toàn đàn.
+
+---
+
+## 4.4. Biến thể đống nhị thức lưu gốc nhỏ nhất và hệ thống trực quan hóa ba chiều
+
+1. **Biến thể đống nhị thức lưu sẵn con trỏ gốc nhỏ nhất (`MinCachedBinomialHeap`):**
+   Trong đống nhị thức chuẩn, thao tác xem phần tử nhỏ nhất `MINIMUM(H)` tốn $O(\lg n)$ vì phải duyệt toàn bộ danh sách gốc. Bằng cách lưu thêm một con trỏ `min_cache_` luôn cập nhật sau `INSERT`, `UNION`, `EXTRACT-MIN` và `DECREASE-KEY`, độ phức tạp của `MINIMUM(H)` giảm xuống **$O(1)$**. Kết quả ở Bảng 3.1 chỉ ra rõ sự đánh đổi: trong thuật toán Prim (chỉ gọi `EXTRACT-MIN`, không gọi `MINIMUM` độc lập), hai phiên bản có tốc độ gần tương đương (`6,86 ms` so với `6,48 ms` tại $N = 10.000$, biến thể lưu gốc nhỉnh hơn về chi phí vì phải cập nhật lại con trỏ sau mỗi lần `UNION`); biến thể lưu gốc nhỏ nhất đặc biệt hữu ích khi ứng dụng cần tra cứu phần tử ưu tiên cao nhất liên tục mà không lấy ra khỏi đống.
+
+2. **Ứng dụng mô phỏng ba chiều và quan sát rừng cây nhị thức theo từng bước:**
+   Chương trình giao diện trực quan (`source/python/app.py`) chạy hoàn toàn độc lập trên máy tính cá nhân, cho phép xoay/phóng to đàn drone ba chiều theo 5 đội hình (cầu, xoắn ốc kép, lưới lập phương, đa cụm, ngẫu nhiên), tô màu theo số chặng chuyển tiếp, mức pin hoặc nhóm drone. Điểm trực quan nổi bật là chế độ **chạy từng bước**: khi kéo thanh trượt từng bước của thuật toán Prim, màn hình hiển thị song song cây khung đang mở rộng trong không gian ba chiều cùng với cấu trúc rừng các cây nhị thức $B_0, B_1, B_2, \dots$ thay đổi trực tiếp sau mỗi thao tác `EXTRACT-MIN` và `DECREASE-KEY`.

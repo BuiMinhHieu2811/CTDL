@@ -32,6 +32,7 @@ public:
     bool empty() const { return data_.empty(); }
     size_t size() const { return data_.size(); }
     const HeapStats& stats() const { return stats_; }
+    HeapStats& mutable_stats() { return stats_; }
 
     void reserve(size_t n) { data_.reserve(n); }
 

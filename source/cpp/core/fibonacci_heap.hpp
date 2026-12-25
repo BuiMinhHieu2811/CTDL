@@ -126,13 +126,13 @@ public:
         stats_.num_decrease_keys++;
         x->key = new_key;
         Node* y = x->parent;
+        if (y != nullptr) stats_.num_comparisons++;
         if (y != nullptr && x->key < y->key) {
-            stats_.num_comparisons++;
             cut(x, y);
             cascading_cut(y);
         }
+        if (min_node_ != nullptr) stats_.num_comparisons++;
         if (min_node_ == nullptr || x->key < min_node_->key) {
-            stats_.num_comparisons++;
             min_node_ = x;
         }
     }

@@ -1,43 +1,79 @@
-# BÁO CÁO BÀI TẬP LỚN
+<div align="center">
 
-## MÔN HỌC: CẤU TRÚC DỮ LIỆU VÀ THUẬT TOÁN NÂNG CAO (BẬC THẠC SĨ)
+**HỌC VIỆN KỸ THUẬT QUÂN SỰ**
+
+<br>
+
+<img src="logo_hvktqs.png" alt="Logo Học viện Kỹ thuật Quân sự" width="180">
+
+<br>
+
+# BÀI TẬP LỚN
+
+## Môn học: Cấu trúc dữ liệu và giải thuật nâng cao
+
+<br>
 
 ### Đề tài:
-**Ứng dụng Đống nhị thức (Binomial Heap) giải bài toán tìm Cây khung nhỏ nhất (Minimum Spanning Tree – MST) cho mạng điều khiển Đàn Drone (Drone Swarm) quy mô lớn**
+
+**Triển khai thuật toán tìm cây khung nhỏ nhất với đống nhị thức cho bài toán kết nối các đàn drone trong lễ trình diễn ánh sáng**
+
+<br><br>
+
+| | |
+|---|---|
+| **Giảng viên hướng dẫn:** | [Họ và tên giảng viên] |
+| **Nhóm thực hiện:** | [Tên nhóm] |
+| **Thành viên:** | [Họ và tên – Lớp] |
+| | [Họ và tên – Lớp] |
+| | [Họ và tên – Lớp] |
+| | [Họ và tên – Lớp] |
+
+<br><br>
+
+**HÀ NỘI - 2026**
+
+</div>
+
+<div style="page-break-after: always;"></div>
+
+## Tóm tắt
+
+Trong các lễ trình diễn ánh sáng bằng thiết bị bay không người lái (drone) quy mô từ vài trăm đến hàng nghìn thiết bị bay đồng thời trong không gian ba chiều, việc thiết lập một mạng truyền lệnh đồng bộ phủ toàn bộ đàn drone sao cho tổng chi phí năng lượng truyền thông là nhỏ nhất đóng vai trò quyết định đến độ ổn định và thời lượng trình diễn. Bài toán này được mô hình hóa thành bài toán tìm **cây khung nhỏ nhất (MST)** trên đồ thị vô hướng có trọng số trong không gian ba chiều, bao gồm cả bài toán dựng cây truyền dẫn xuất phát từ một drone chỉ huy gốc lẫn bài toán liên kết, hợp nhất nhiều nhóm drone cất cánh độc lập.
+
+Báo cáo trình bày cơ sở lý thuyết, cách cài đặt và đánh giá thực nghiệm cấu trúc dữ liệu **đống nhị thức (Binomial Heap)** theo quy tắc biểu diễn *con trái – anh em phải* kết hợp với hai hướng tiếp cận thuật toán:
+1. **Thuật toán Prim sử dụng đống nhị thức**, kết hợp mảng ánh xạ vị trí nút để thực hiện thao tác giảm khóa trong thời gian $O(\lg |V|)$, đạt tổng độ phức tạp $O((|V| + |E|)\lg |V|)$ — và rút xuống $O(|V|\lg |V|)$ trên mạng drone ba chiều thưa.
+2. **Thuật toán tìm cây khung nhỏ nhất bằng hợp nhất nhiều đống cạnh**, khai thác trực tiếp phép hợp nhất hai đống nhị thức trong $O(\lg n)$ (so với $\Theta(n)$ của đống nhị phân) cho kịch bản hợp nhất nhiều nhóm drone.
+
+Toàn bộ cấu trúc dữ liệu, thuật toán và phép đo được cài đặt bằng ngôn ngữ C++14 (`g++ -O2`), kết hợp Python để phân tích thống kê, vẽ biểu đồ và xây dựng chương trình mô phỏng trực quan ba chiều. Kết quả thực nghiệm cho thấy:
+- Với quy mô **$N = 10.000$ drone** ($|E| = 46.027$ cạnh liên kết khả dụng), thuật toán Prim dùng đống nhị thức tìm ra cây khung nhỏ nhất trong thời gian trung vị **`6,46 ms`** (trung bình `6,48 ms`), khớp rất sát với đường tăng trưởng lý thuyết $(|V| + |E|)\lg_2|V|$ với hệ số xác định **$R^2 = 0{,}9836$**.
+- Trong phép đo hợp nhất liên tiếp `800` nhóm phần tử (tổng `40.000` phần tử), đống nhị thức nhanh hơn đống nhị phân dựng lại mảng ở mỗi bước **`93,0 lần`** (`0,20 ms` so với `18,94 ms`) và giảm **`6.704 lần`** số phép so sánh khóa. Tuy nhiên, khi áp dụng vào thuật toán tìm cây khung hoàn chỉnh, đống nhị thức tuy cần ít phép so sánh khóa hơn `3,2–5,0 lần` nhưng **không nhanh hơn về thời gian**: hai loại đống ngang nhau khi $N \le 1.500$, và tại $N = 4.000$ đống nhị phân nhanh hơn (`37,3 ms` so với `50,8 ms`) nhờ lưu trữ trong mảng liên tiếp.
+- Mô hình trọng số đề xuất kết hợp khoảng cách và dung lượng pin, thử trên 5 đội hình với 20 bộ dữ liệu mỗi đội hình ($N = 1.000$), giảm **`89%–99%`** số drone pin yếu ($< 35\%$) phải làm trung chuyển ở các đội hình cầu, lưới và đa cụm, với tổng chiều dài liên kết tăng từ `1,1%` đến `12,2%`. Trên đội hình xoắn ốc và ngẫu nhiên, mức giảm chỉ đạt `15%–18%` với hệ số mặc định và cần tăng trọng số của thành phần pin.
 
 ---
 
-## Tóm tắt (Abstract)
+## Mục lục
 
-Trong các màn trình diễn ánh sáng bằng đàn drone (*drone light show*) quy mô từ vài trăm đến hàng nghìn thiết bị bay không người lái, việc thiết lập một cây truyền dẫn lệnh đồng bộ xuất phát từ **một drone chỉ huy gốc (Master/Root Drone)** phủ toàn bộ đàn sao cho tổng chi phí năng lượng truyền thông là nhỏ nhất có thể được mô hình hóa trực tiếp thành bài toán **Cây khung nhỏ nhất (Minimum Spanning Tree – MST)** trên đồ thị vô hướng có trọng số trong không gian 3D.
-
-Báo cáo này bám sát nội dung lý thuyết của bài giảng **`Slides/Lecture 9-BinomHeaps.ppt`** (kết hợp tham chiếu **`Lecture 11-Binary, BinomHeaps-Prim-Dijkstra.ppt`** và giáo trình CLRS Chương 19 & 23), triển khai hoàn toàn bằng **C++14 (`g++ -O2`)** theo đúng cấu trúc con trỏ **Con trái – Anh em phải (*Left-Child, Right-Sibling*)** và kết hợp **Python 3.12** cho tầng phân tích thống kê – trực quan hóa 3D tương tác. Hệ thống tích hợp:
-
-1. **Thuật toán chính:** `Prim's Algorithm` sử dụng **Binomial Heap** kèm mảng ánh xạ vị trí `node_ptr[v]` đảm bảo `DECREASE-KEY` trong $O(\lg |V|)$, đạt tổng độ phức tạp $O((|V|+|E|)\lg|V|)$ — và **$O(|V|\lg|V|)$** trên mạng drone 3D tầm sóng hữu hạn ($|E| = O(|V|)$).
-2. **Thuật toán mở rộng theo Slide 37–38:** `MST-MERGEABLE-HEAP` khai thác trực tiếp phép toán đặc trưng **`BINOMIAL-HEAP-UNION`** ($O(\lg n)$ so với $\Theta(n)$ của Binary Heap) cho bài toán hợp nhất nhiều tiểu đội drone (*multi-cluster swarm merge*).
-3. **Các cải tiến sáng tạo bậc Thạc sĩ:** mô hình trọng số năng lượng RF kết hợp nhận thức pin (*Energy & Battery-Aware*), cơ chế khôi phục động khi drone gặp sự cố (*Dynamic Fault Recovery*), và biến thể **`Min-Cached Binomial Heap`** giảm `MINIMUM` xuống $O(1)$.
-
-Kết quả thực nghiệm trên máy tính phổ thông (Intel Core i3-8145U, 8 GB RAM) cho thấy:
-- Với **$N = 10.000$ drone** ($|E| = 46.027$ cạnh), `Prim + Binomial Heap` tìm ra MST tối ưu trong **`26,67 ms`** với bộ nhớ heap xấp xỉ **`360 KB`**, độ phù hợp tuyến tính với công thức lý thuyết $(|V|+|E|)\lg_2|V|$ đạt hệ số xác định **$R^2$ rất cao** (chi tiết ở Phần III).
-- Trong kịch bản hợp nhất cụm (`UNION` trên $40.000$ phần tử chia thành 800 cụm), Binomial Heap nhanh hơn Binary Heap **`262,8 lần`** (`0,43 ms` so với `112,89 ms`) và giảm **`1.649 lần`** số phép so sánh khóa.
-- Mô hình trọng số **Energy + Battery Aware** trên đàn $5.000$ drone giúp giảm **`93,5%`** số drone pin yếu ($<35\%$) phải gánh vai trò nút trung chuyển (từ `645` xuống `42` drone) trong khi tổng chiều dài liên kết chỉ tăng **`+1,47%`**.
-
----
-
-## Mục lục Báo cáo
-
-| Phần | Tập tin | Nội dung chính |
-|---|---|---|
-| **I** | [`01_phan_I_bai_toan.md`](./01_phan_I_bai_toan.md) | Bối cảnh & động cơ, phát biểu bài toán toán học, giả định, ràng buộc & điều kiện, ví dụ đầu vào–đầu ra 6 drone giải tay chi tiết. |
-| **II** | [`02_phan_II_giai_phap.md`](./02_phan_II_giai_phap.md) | Lý thuyết cơ bản (Cây nhị thức $B_k$, bổ đề & chứng minh quy nạp, LCRS), cài đặt 7 thao tác Binomial Heap, thuật toán `DRONE-SWARM-MST-PRIM` và `MST-MERGEABLE-HEAP` (Slide 37–38). |
-| **III** | [`03_phan_III_chuong_trinh_va_danh_gia.md`](./03_phan_III_chuong_trinh_va_danh_gia.md) | Kiến trúc chương trình C++14 + Python, kiểm thử bất biến, môi trường đo, kết quả 4 nhóm thí nghiệm kèm 6 biểu đồ 300 DPI và đối chứng định lượng với lý thuyết. |
-| **IV** | [`04_phan_IV_tinh_sang_tao.md`](./04_phan_IV_tinh_sang_tao.md) | Bốn điểm sáng tạo cốt lõi, tài liệu tham khảo học thuật và phụ lục hướng dẫn demo + bộ câu hỏi phản biện khi thi kết thúc môn. |
-
----
-
-## Liên kết nhanh tới mã nguồn và kết quả
-
-- **Mã nguồn lõi C++14 & Python 3D Demo:** [`../source/`](../source/README.md)
-- **Dữ liệu thực nghiệm CSV & vết minh họa:** [`../results/`](../results/)
-- **Biểu đồ độ phân giải cao (300 DPI):** [`../results/charts/`](../results/charts/)
-- **Tài liệu bài giảng gốc:** [`../Slides/Lecture 9-BinomHeaps.ppt`](../Slides/Lecture%209-BinomHeaps.ppt)
+- **PHẦN I. BÀI TOÁN**
+  - 1.1. Bối cảnh và động cơ
+  - 1.2. Phát biểu bài toán
+  - 1.3. Các giả định
+  - 1.4. Ràng buộc và điều kiện
+  - 1.5. Ví dụ đầu vào, đầu ra và giải thích kết quả
+- **PHẦN II. GIẢI PHÁP**
+  - 2.1. Lý thuyết cơ bản về các cấu trúc dữ liệu và thuật toán sử dụng
+  - 2.2. Cấu trúc dữ liệu và thuật toán chính sử dụng giải quyết bài toán
+- **PHẦN III. CHƯƠNG TRÌNH VÀ ĐÁNH GIÁ**
+  - 3.1. Cấu trúc của chương trình
+  - 3.2. Môi trường thực nghiệm và phương pháp đo đạc
+  - 3.3. Kết quả thực nghiệm và đối chứng với phân tích lý thuyết
+- **PHẦN IV. TÍNH SÁNG TẠO CỦA GIẢI PHÁP**
+  - 4.1. Kết hợp Prim với thuật toán hợp nhất đống cạnh khai thác `UNION` $O(\lg n)$
+  - 4.2. Mô hình trọng số kết hợp suy hao khoảng cách và dung lượng pin
+  - 4.3. Cơ chế khôi phục nhanh cây khung khi drone gặp sự cố
+  - 4.4. Biến thể đống nhị thức lưu gốc nhỏ nhất và hệ thống trực quan hóa ba chiều
+- **KẾT LUẬN**
+  - Kết quả đạt được
+  - Hạn chế
+  - Hướng phát triển
+- **TÀI LIỆU THAM KHẢO**

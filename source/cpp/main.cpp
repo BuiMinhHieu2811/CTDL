@@ -139,6 +139,49 @@ void print_demo_json(const DroneGraph& g, const MSTResult& res, std::ostream& os
     os << "}\n";
 }
 
+// Thi nghiem 4D: do ben vung cua mo hinh trong so pin tren 5 doi hinh, 3 muc beta, 20 hat giong (N = 1000)
+// Khong do thoi gian nen ket qua lap lai duoc hoan toan.
+void run_battery_formations(const std::string& out_dir) {
+    std::ofstream f(out_dir + "/exp4d_battery_formations.csv");
+    f << "formation,beta,seeds,low_batt_avg,relay_euclid_avg,relay_energy_avg,relay_change_pct,"
+      << "length_change_pct,depth_change_pct,depth_change_min_pct,depth_change_max_pct\n";
+    const int n = 1000;
+    const int seeds = 20;
+    for (const std::string& form : std::vector<std::string>{"sphere", "grid3d", "multi_cluster", "helix", "random3d"}) {
+        const double R = suggested_radio_range(form, n);
+        for (double beta : std::vector<double>{0.3, 0.6, 0.9}) {
+            double low = 0, relay_e = 0, relay_b = 0;
+            std::vector<double> len_pct, depth_pct;
+            for (int s = 0; s < seeds; ++s) {
+                auto drones = generate_formation(form, n, 7000 + static_cast<uint32_t>(s));
+                MSTResult r[2];
+                for (int m = 0; m < 2; ++m) {
+                    DroneGraph g = build_spatial_drone_graph(
+                        drones, R, m == 0 ? WeightModel::Euclidean : WeightModel::EnergyBattery, 0, true, 24, beta);
+                    r[m] = prim_binomial_heap<false>(g);
+                    std::vector<int> deg(n, 0);
+                    for (const auto& e : r[m].mst_edges) {
+                        deg[e.u]++;
+                        deg[e.v]++;
+                    }
+                    for (int i = 0; i < n; ++i) {
+                        if (drones[i].battery >= 0.35) continue;
+                        if (m == 0) low += 1;
+                        if (deg[i] >= 2) (m == 0 ? relay_e : relay_b) += 1;
+                    }
+                }
+                len_pct.push_back((r[1].total_distance / r[0].total_distance - 1.0) * 100.0);
+                depth_pct.push_back((static_cast<double>(r[1].max_hop_depth) / r[0].max_hop_depth - 1.0) * 100.0);
+            }
+            f << form << "," << std::fixed << std::setprecision(1) << beta << "," << seeds << ","
+              << std::setprecision(2) << low / seeds << "," << relay_e / seeds << "," << relay_b / seeds << ","
+              << (relay_b / relay_e - 1.0) * 100.0 << "," << mean_of(len_pct) << "," << mean_of(depth_pct) << ","
+              << *std::min_element(depth_pct.begin(), depth_pct.end()) << ","
+              << *std::max_element(depth_pct.begin(), depth_pct.end()) << "\n";
+        }
+    }
+}
+
 // Chay toan bo 4 nhom thi nghiem va xuat CSV vao thu muc out_dir
 void run_full_benchmarks(const std::string& out_dir) {
     std::cerr << "[Benchmark] Running Experiment 1: Sparse 3D Drone Swarm Scaling (N = 100..10000)...\n";
@@ -264,11 +307,11 @@ void run_full_benchmarks(const std::string& out_dir) {
             std::vector<double> keys(total_n);
             for (int i = 0; i < total_n; ++i) keys[i] = kd(rng);
 
-            // Binomial Heap UNION
+            // Binomial Heap UNION (1 warm-up + trials)
             {
                 std::vector<double> times;
                 HeapStats last_stats;
-                for (int t = 0; t < trials; ++t) {
+                for (int t = -1; t < trials; ++t) {
                     std::vector<BinomialHeap<int>> heaps(num_clusters);
                     for (int c = 0; c < num_clusters; ++c) {
                         for (int j = 0; j < cluster_size; ++j) {
@@ -276,13 +319,17 @@ void run_full_benchmarks(const std::string& out_dir) {
                             heaps[c].insert(keys[idx], idx);
                         }
                     }
+                    heaps[0].mutable_stats().reset();
                     HighResTimer timer;
                     timer.start();
                     for (int c = 1; c < num_clusters; ++c) {
                         heaps[0].union_with(heaps[c]);
                     }
-                    times.push_back(timer.elapsed_ms());
-                    last_stats = heaps[0].stats();
+                    double el = timer.elapsed_ms();
+                    if (t >= 0) {
+                        times.push_back(el);
+                        last_stats = heaps[0].stats();
+                    }
                 }
                 double m = mean_of(times);
                 f << total_n << "," << num_clusters << "," << cluster_size << ",binomial," << trials << ","
@@ -290,11 +337,11 @@ void run_full_benchmarks(const std::string& out_dir) {
                   << last_stats.num_unions << "," << last_stats.num_links << "," << last_stats.num_comparisons << "\n";
             }
 
-            // Binary Heap UNION
+            // Binary Heap UNION (1 warm-up + trials)
             {
                 std::vector<double> times;
                 HeapStats last_stats;
-                for (int t = 0; t < trials; ++t) {
+                for (int t = -1; t < trials; ++t) {
                     std::vector<BinaryHeap<int, false>> heaps(num_clusters);
                     for (int c = 0; c < num_clusters; ++c) {
                         for (int j = 0; j < cluster_size; ++j) {
@@ -302,13 +349,17 @@ void run_full_benchmarks(const std::string& out_dir) {
                             heaps[c].insert(keys[idx], idx);
                         }
                     }
+                    heaps[0].mutable_stats().reset();
                     HighResTimer timer;
                     timer.start();
                     for (int c = 1; c < num_clusters; ++c) {
                         heaps[0].union_with(heaps[c]);
                     }
-                    times.push_back(timer.elapsed_ms());
-                    last_stats = heaps[0].stats();
+                    double el = timer.elapsed_ms();
+                    if (t >= 0) {
+                        times.push_back(el);
+                        last_stats = heaps[0].stats();
+                    }
                 }
                 double m = mean_of(times);
                 f << total_n << "," << num_clusters << "," << cluster_size << ",binary," << trials << ","
@@ -351,7 +402,7 @@ void run_full_benchmarks(const std::string& out_dir) {
     std::cerr << "[Benchmark] Running Experiment 4A: Binomial Heap Internal Properties & Amortized INSERT...\n";
     {
         std::ofstream f(out_dir + "/exp4a_binomial_properties.csv");
-        f << "N,theory_max_trees,observed_max_trees,total_links_on_n_inserts,avg_links_per_insert\n";
+        f << "N,theory_max_trees,observed_max_trees,total_links_on_n_inserts,avg_links_per_insert,avg_union_steps_per_insert\n";
         std::vector<int> sizes = {64, 127, 255, 500, 1000, 2047, 4095, 5000, 8191, 10000};
         for (int n : sizes) {
             BinomialHeap<int> H;
@@ -363,7 +414,8 @@ void run_full_benchmarks(const std::string& out_dir) {
             int theory_max = static_cast<int>(std::floor(std::log2(static_cast<double>(n)))) + 1;
             double avg_links = static_cast<double>(H.stats().num_links) / static_cast<double>(n);
             f << n << "," << theory_max << "," << H.stats().max_root_list_len << ","
-              << H.stats().num_links << "," << std::fixed << std::setprecision(5) << avg_links << "\n";
+              << H.stats().num_links << "," << std::fixed << std::setprecision(5) << avg_links << ","
+              << static_cast<double>(H.stats().num_union_steps) / static_cast<double>(n) << "\n";
         }
     }
 
@@ -440,6 +492,8 @@ void run_full_benchmarks(const std::string& out_dir) {
             }
         }
     }
+    std::cerr << "[Benchmark] Running Experiment 4D: Battery Model across 5 Formations...\n";
+    run_battery_formations(out_dir);
     std::cerr << "[Benchmark] All experiments completed! CSVs saved to: " << out_dir << "\n";
 }
 
@@ -461,6 +515,11 @@ int main(int argc, char* argv[]) {
     if (mode == "benchmark") {
         std::string out_dir = get_arg(args, "out", "results");
         run_full_benchmarks(out_dir);
+        return 0;
+    }
+
+    if (mode == "battery") {
+        run_battery_formations(get_arg(args, "out", "results"));
         return 0;
     }
 

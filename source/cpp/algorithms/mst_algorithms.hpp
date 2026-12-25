@@ -452,6 +452,27 @@ inline MSTResult mst_mergeable_binary_heap(const DroneGraph& g) {
     for (int i = 0; i < n; ++i) {
         res.stats.merge_from(E[i].stats());
     }
+    // Dung mang parent co goc tai g.root_id tu tap canh MST
+    std::vector<std::vector<int>> tadj(n);
+    for (const auto& e : res.mst_edges) {
+        tadj[e.u].push_back(e.v);
+        tadj[e.v].push_back(e.u);
+    }
+    std::vector<bool> vis(n, false);
+    std::queue<int> bq;
+    vis[g.root_id] = true;
+    bq.push(g.root_id);
+    while (!bq.empty()) {
+        int u = bq.front();
+        bq.pop();
+        for (int v : tadj[u]) {
+            if (!vis[v]) {
+                vis[v] = true;
+                res.parent[v] = u;
+                bq.push(v);
+            }
+        }
+    }
     compute_tree_metrics(res, n, g.root_id);
     return res;
 }

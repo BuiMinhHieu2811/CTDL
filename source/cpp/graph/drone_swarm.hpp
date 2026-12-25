@@ -71,6 +71,7 @@ struct DroneGraph {
     int root_id = 0;
     double radio_range = 30.0;
     WeightModel weight_model = WeightModel::Euclidean;
+    double beta = 0.3;     // trong so thanh phan pin (alpha = 1 - beta)
     size_t num_edges = 0;  // so canh vo huong |E|
 
     int num_vertices() const { return static_cast<int>(drones.size()); }
@@ -100,8 +101,7 @@ struct DroneGraph {
         double norm_d = dist / r_scale;
         double bu = std::max(drones[u].battery, 0.15);
         double bv = std::max(drones[v].battery, 0.15);
-        double alpha = 0.7;
-        double beta = 0.3;
+        double alpha = 1.0 - beta;
         return alpha * (norm_d * norm_d) * 100.0 + beta * (1.0 / bu + 1.0 / bv) * 10.0;
     }
 
@@ -131,7 +131,7 @@ struct DroneGraph {
 inline DroneGraph create_example6_graph() {
     DroneGraph g;
     g.weight_model = WeightModel::Euclidean;
-    g.radio_range = 14.0;
+    g.radio_range = 11.0;  // dung 11/15 cap co d <= 11 m
     g.root_id = 0;
     // Toa do 3D chon sao cho khoang cach dep va truc quan
     g.drones = {
@@ -284,8 +284,10 @@ inline DroneGraph build_spatial_drone_graph(const std::vector<Drone>& drones,
                                             WeightModel wmodel = WeightModel::Euclidean,
                                             int root_id = 0,
                                             bool auto_connect = true,
-                                            int max_neighbors_cap = 28) {
+                                            int max_neighbors_cap = 28,
+                                            double beta = 0.3) {
     DroneGraph g;
+    g.beta = beta;
     g.drones = drones;
     g.radio_range = radio_range;
     g.weight_model = wmodel;
