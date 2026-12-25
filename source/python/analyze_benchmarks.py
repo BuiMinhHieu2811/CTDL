@@ -104,7 +104,7 @@ def main():
     ax2.plot(sub_b["N"], sub_b["c_ratio"], "s-", color="#1f77b4", linewidth=2.0, markersize=6)
     mean_tail = float(sub_b[sub_b["N"] >= 500]["c_ratio"].mean())
     ax2.axhline(mean_tail, color="#d62728", linestyle="--", linewidth=1.8,
-                label=f"Hằng số tiệm cận c ≈ {mean_tail:.2f} ns")
+                label=f"Trung bình (N ≥ 500): c ≈ {mean_tail:.2f} ns")
     ax2.set_title("(b) Tỉ số chuẩn hóa c(N) = T(N) / ((|V|+|E|) lg₂|V|)")
     ax2.set_xlabel("Số lượng drone |V|")
     ax2.set_ylabel("Hằng số c(N) (nano-giây / đơn vị)")

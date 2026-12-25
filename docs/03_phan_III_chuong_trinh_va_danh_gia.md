@@ -10,27 +10,38 @@ Cấu trúc tổ chức mã nguồn:
 
 ```text
 source/
-├── build.ps1                          # Kịch bản biên dịch chương trình C++14 (-O2)
+├── build.ps1                   # Kịch bản biên dịch chương trình C++14 (-O2)
 ├── bin/
-│   ├── drone_mst.exe                  # Chương trình thực thi chính (chạy mô phỏng & đo đạc)
-│   └── test_suite.exe                 # Bộ kiểm thử tự động các bất biến và tính đúng đắn
-├── cpp/
-│   ├── core/
-│   │   ├── heap_stats.hpp             # Bộ đếm số thao tác nội tại (chèn, rút, hợp nhất, so sánh...)
-│   │   ├── timer.hpp                  # Bộ đo thời gian độ phân giải cao (< 1 micro-giây)
-│   │   ├── binomial_heap.hpp          # Đống nhị thức chuẩn và biến thể lưu gốc nhỏ nhất
-│   │   ├── binary_heap.hpp            # Đống nhị phân có bảng vị trí nút (đối chứng)
-│   │   ├── fibonacci_heap.hpp         # Đống Fibonacci (đối chứng)
-│   │   └── dsu.hpp                    # Cấu trúc tập rời nhau (nén đường đi & hợp nhất theo hạng)
-│   ├── graph/
-│   │   └── drone_swarm.hpp            # Mô hình drone 3D, 5 đội hình, băm lưới không gian, 3 hàm trọng số
-│   ├── algorithms/
-│   │   └── mst_algorithms.hpp         # Prim (4 biến thể), hợp nhất nhiều đống cạnh, Kruskal, khôi phục sự cố
-│   ├── main.cpp                       # Điều phối các chế độ chạy và xuất dữ liệu kết quả
-│   └── test_suite.cpp                 # Kiểm thử ngẫu nhiên và đối chiếu chéo các thuật toán
+│   ├── drone_mst.exe           # Chương trình chính (ví dụ từng bước, mô phỏng, đo đạc)
+│   └── test_suite.exe          # Bộ kiểm thử tự động
+├── cpp/                        # File .cpp (nội dung); file .h (khai báo) nằm trong include/
+│   ├── heap/                   # CÁC CẤU TRÚC ĐỐNG
+│   │   ├── include/            # Các file .h của thư mục này
+│   │   ├── binomial_heap.cpp   # Đống nhị thức (cấu trúc dữ liệu chính)
+│   │   ├── min_cached_heap.cpp # Biến thể lưu gốc nhỏ nhất (mục 4.4)
+│   │   ├── binary_heap.cpp     # Đống nhị phân (đối chứng)
+│   │   ├── fibonacci_heap.cpp  # Đống Fibonacci (đối chứng)
+│   │   └── heap_common.cpp     # Bộ đếm số thao tác, dùng chung cho các đống
+│   ├── graph/                  # ĐỒ THỊ ĐÀN DRONE
+│   │   ├── include/            # Các file .h của thư mục này
+│   │   ├── drone_graph.cpp     # Drone, đồ thị, 3 hàm trọng số, ví dụ 6 drone
+│   │   ├── formations.cpp      # Sinh tọa độ cho 5 đội hình
+│   │   └── build_graph.cpp     # Dựng đồ thị từ tọa độ bằng cách chia lưới không gian
+│   ├── mst/                    # CÁC THUẬT TOÁN CÂY KHUNG
+│   │   ├── include/            # Các file .h của thư mục này
+│   │   ├── prim.cpp            # Prim, dùng được với cả 4 loại đống
+│   │   ├── mergeable_mst.cpp   # Hợp nhất nhiều đống cạnh (MST-MERGEABLE-HEAP)
+│   │   ├── kruskal.cpp         # Kruskal (đối chiếu kết quả)
+│   │   ├── repair.cpp          # Khôi phục khi drone hỏng (mục 4.3)
+│   │   ├── disjoint_set.cpp    # Tập rời nhau
+│   │   ├── spanning_tree.cpp   # Cây khung và các chỉ số của cây
+│   │   └── timer.cpp           # Đồng hồ đo thời gian
+│   ├── app/                    # Các thí nghiệm và xuất dữ liệu cho giao diện
+│   ├── main.cpp                # Chương trình chính
+│   └── test_suite.cpp          # Bộ kiểm thử
 └── python/
-    ├── analyze_benchmarks.py          # Hồi quy tuyến tính, tính hằng số chuẩn hóa và vẽ 6 biểu đồ
-    └── app.py                         # Ứng dụng giao diện trực quan 3 chiều và theo dõi đống nhị thức
+    ├── analyze_benchmarks.py   # Hồi quy tuyến tính, tỉ số chuẩn hóa và vẽ 6 biểu đồ
+    └── app.py                  # Giao diện trực quan ba chiều
 ```
 
 ### Kiểm thử tính đúng đắn
@@ -44,20 +55,20 @@ Trước khi tiến hành đo thời gian chạy, chương trình được kiể
 | Kiểm thử hợp nhất `UNION` | Hợp nhất hai đống nhị thức độc lập (`500` và `737` phần tử), xác nhận đống thứ hai trở về rỗng, các tính chất bất biến được giữ nguyên và dãy phần tử rút ra tăng dần khớp hoàn toàn mảng đã sắp xếp. | Đạt |
 | Đối chiếu chéo giữa 7 thuật toán | Chạy cả 7 cài đặt (4 biến thể Prim, 2 biến thể hợp nhất đống cạnh và Kruskal) trên `26` đồ thị khác nhau (ví dụ 6 drone, 5 loại đội hình với 3 hàm trọng số và 10 đồ thị dày ngẫu nhiên): kiểm tra không có chu trình, đủ số cạnh và sai lệch tổng trọng số nhỏ hơn $10^{-6}$. | Đạt |
 | Các trường hợp biên | Đàn chỉ có `1` drone, đồ thị mất liên thông (Prim trả về cây khung của thành phần chứa gốc; thuật toán hợp nhất trả về rừng khung nhỏ nhất), và kiểm tra khôi phục sau sự cố (toàn bộ `195/195` drone còn sống được nối lại). | Đạt |
-| Bộ đếm và ví dụ 6 drone | Khi chỉ chèn, số phép so sánh khóa phải đúng bằng số phép liên kết (không tính so sánh bậc); tập cạnh của ví dụ 6 drone phải đúng bằng tập các cặp có khoảng cách không vượt quá $R_{\max}$. | Đạt |
+| Bộ đếm và ví dụ 6 drone | Khi chỉ chèn, số phép so sánh khóa phải đúng bằng số phép liên kết (không tính so sánh bậc); ví dụ 6 drone phải có đúng `11` cạnh, tổng trọng số `31,2094` và thứ tự rút khớp với kết quả tính tay ở mục 1.5. | Đạt |
 
 ---
 
 ## 3.2. Môi trường thực nghiệm và phương pháp đo đạc
 
 - **Cấu hình máy thử nghiệm:** Bộ vi xử lý Intel Core i5-1035G7 (xung cơ bản 1,20 GHz, 4 nhân / 8 luồng), bộ nhớ RAM `15,72 GB`, hệ điều hành Windows 11 Pro 64-bit.
-- **Trình biên dịch:** `g++` (MinGW-W64 GCC 15.2.0, 64-bit) với cờ tối ưu `-std=c++14 -O2 -Wall -Wextra`.
+- **Trình biên dịch:** `g++` (MinGW-W64 GCC 15.2.0, 64-bit) với cờ tối ưu `-std=c++14 -O2 -Wall -Wextra -static`.
 - **Bộ đo thời gian:** Dùng hàm đếm hiệu năng cao `QueryPerformanceCounter` của hệ điều hành (độ phân giải nhỏ hơn 1 micro-giây).
 - **Quy trình đo đảm bảo khách quan và có thể lặp lại:**
   - Cố định hạt giống sinh số ngẫu nhiên cho từng bộ dữ liệu.
-  - Chạy trước 1–2 lượt khởi động (không tính giờ) nhằm ổn định bộ nhớ đệm của bộ xử lý.
+  - Chạy trước 1–2 lượt khởi động (không tính giờ) ở các Thí nghiệm 1, 2 và 3A nhằm ổn định bộ nhớ đệm của bộ xử lý.
   - Mỗi bộ dữ liệu được chạy lặp lại nhiều lần (`15` lần với $N \le 5.000$, `8` lần với $N > 5.000$ ở Thí nghiệm 1; `10` lần ở Thí nghiệm 2, 3A và 4C; `5–10` lần ở Thí nghiệm 3B). Các bảng báo cáo ghi nhận **trung bình $\pm$ độ lệch chuẩn** và **trung vị** (ít bị ảnh hưởng bởi dao động nhất thời của hệ điều hành).
-  - Chạy trọn bộ thí nghiệm `4` lượt liên tiếp (tiến trình đặt ưu tiên cao, máy dùng nguồn pin) và báo cáo lượt có hệ số biến thiên trung vị thấp nhất ở các Thí nghiệm 1–3, tức lượt ít nhiễu nhất chứ không phải lượt nhanh nhất. Thời gian tuyệt đối vì vậy phụ thuộc trạng thái máy; các số đếm thao tác thì giống hệt nhau ở mọi lượt.
+  - Chạy trọn bộ thí nghiệm `4` lượt liên tiếp (tiến trình đặt ưu tiên cao, máy cắm nguồn điện) và báo cáo lượt có hệ số biến thiên trung vị thấp nhất ở các Thí nghiệm 1–3, tức lượt ít nhiễu nhất chứ không phải lượt nhanh nhất. Thời gian tuyệt đối vì vậy phụ thuộc trạng thái máy; các số đếm thao tác thì giống hệt nhau ở mọi lượt.
   - Số phép so sánh được báo cáo chỉ gồm so sánh **khóa**, không gồm so sánh bậc của các gốc trong `UNION`.
   - Tách riêng hoàn toàn thời gian sinh tọa độ/dựng đồ thị khỏi thời gian chạy thuật toán tìm cây khung nhỏ nhất.
 
@@ -73,15 +84,15 @@ Trước khi tiến hành đo thời gian chạy, chương trình được kiể
 
 | $N = \|V\|$ | $\|E\|$ | Prim + Đống nhị thức | Prim + Lưu gốc nhỏ nhất | Prim + Đống nhị phân | Prim + Đống Fibonacci | Số lần `DECREASE-KEY` | Max cây gốc |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 100 | 495 | $0{,}015 \pm 0{,}002$ `[0,014]` | $0{,}016 \pm 0{,}001$ `[0,015]` | $0{,}008 \pm 0{,}001$ `[0,008]` | $0{,}092 \pm 0{,}033$ `[0,100]` | 272 | $6 \le 7$ |
-| 250 | 1.212 | $0{,}055 \pm 0{,}016$ `[0,048]` | $0{,}080 \pm 0{,}014$ `[0,080]` | $0{,}029 \pm 0{,}011$ `[0,023]` | $0{,}192 \pm 0{,}031$ `[0,184]` | 681 | $7 \le 8$ |
-| 500 | 2.393 | $0{,}200 \pm 0{,}018$ `[0,196]` | $0{,}242 \pm 0{,}058$ `[0,215]` | $0{,}082 \pm 0{,}006$ `[0,080]` | $0{,}604 \pm 0{,}098$ `[0,603]` | 1.386 | $8 \le 9$ |
-| 1.000 | 5.369 | $0{,}409 \pm 0{,}046$ `[0,391]` | $0{,}444 \pm 0{,}062$ `[0,420]` | $0{,}196 \pm 0{,}038$ `[0,182]` | $0{,}732 \pm 0{,}068$ `[0,723]` | 2.952 | $9 \le 10$ |
-| 2.000 | 10.317 | $0{,}834 \pm 0{,}059$ `[0,808]` | $0{,}904 \pm 0{,}060$ `[0,881]` | $0{,}404 \pm 0{,}020$ `[0,399]` | $1{,}627 \pm 0{,}133$ `[1,599]` | 5.795 | $10 \le 11$ |
-| 3.500 | 16.466 | $1{,}537 \pm 0{,}083$ `[1,521]` | $1{,}862 \pm 0{,}174$ `[1,869]` | $0{,}946 \pm 0{,}236$ `[0,830]` | $3{,}678 \pm 1{,}008$ `[3,064]` | 9.613 | $11 \le 12$ |
-| 5.000 | 25.255 | $3{,}180 \pm 0{,}457$ `[3,261]` | $2{,}916 \pm 0{,}228$ `[2,889]` | $1{,}268 \pm 0{,}100$ `[1,217]` | $5{,}459 \pm 1{,}223$ `[5,516]` | 14.293 | $12 \le 13$ |
-| 7.500 | 39.067 | $4{,}423 \pm 0{,}346$ `[4,324]` | $4{,}953 \pm 0{,}173$ `[4,993]` | $2{,}087 \pm 0{,}177$ `[2,090]` | $7{,}217 \pm 0{,}495$ `[7,131]` | 21.684 | $12 \le 13$ |
-| **10.000** | **46.027** | **$6{,}478 \pm 0{,}574$ `[6,460]`** | **$6{,}863 \pm 0{,}718$ `[6,771]`** | **$3{,}355 \pm 0{,}731$ `[3,205]`** | **$11{,}362 \pm 1{,}796$ `[10,964]`** | **26.811** | **$13 \le 14$** |
+| 100 | 495 | $0{,}015 \pm 0{,}005$ `[0,014]` | $0{,}015 \pm 0{,}001$ `[0,014]` | $0{,}008 \pm 0{,}001$ `[0,008]` | $0{,}051 \pm 0{,}003$ `[0,050]` | 272 | $6 \le 7$ |
+| 250 | 1.212 | $0{,}043 \pm 0{,}005$ `[0,041]` | $0{,}046 \pm 0{,}008$ `[0,043]` | $0{,}022 \pm 0{,}003$ `[0,021]` | $0{,}225 \pm 0{,}038$ `[0,228]` | 681 | $7 \le 8$ |
+| 500 | 2.393 | $0{,}129 \pm 0{,}009$ `[0,129]` | $0{,}146 \pm 0{,}009$ `[0,149]` | $0{,}062 \pm 0{,}005$ `[0,061]` | $0{,}304 \pm 0{,}009$ `[0,301]` | 1.386 | $8 \le 9$ |
+| 1.000 | 5.369 | $0{,}360 \pm 0{,}015$ `[0,356]` | $0{,}398 \pm 0{,}009$ `[0,398]` | $0{,}200 \pm 0{,}031$ `[0,191]` | $0{,}685 \pm 0{,}014$ `[0,685]` | 2.952 | $9 \le 10$ |
+| 2.000 | 10.317 | $0{,}772 \pm 0{,}056$ `[0,738]` | $0{,}931 \pm 0{,}079$ `[0,919]` | $0{,}445 \pm 0{,}059$ `[0,441]` | $1{,}448 \pm 0{,}151$ `[1,460]` | 5.795 | $10 \le 11$ |
+| 3.500 | 16.466 | $1{,}844 \pm 0{,}459$ `[1,550]` | $1{,}834 \pm 0{,}256$ `[1,788]` | $0{,}839 \pm 0{,}105$ `[0,793]` | $2{,}618 \pm 0{,}188$ `[2,539]` | 9.613 | $11 \le 12$ |
+| 5.000 | 25.255 | $2{,}431 \pm 0{,}275$ `[2,359]` | $2{,}860 \pm 0{,}472$ `[2,810]` | $1{,}385 \pm 0{,}215$ `[1,287]` | $3{,}785 \pm 0{,}377$ `[3,669]` | 14.293 | $12 \le 13$ |
+| 7.500 | 39.067 | $3{,}943 \pm 0{,}319$ `[3,886]` | $4{,}319 \pm 0{,}251$ `[4,281]` | $2{,}105 \pm 0{,}225$ `[2,020]` | $6{,}279 \pm 0{,}317$ `[6,264]` | 21.684 | $12 \le 13$ |
+| **10.000** | **46.027** | **$5{,}872 \pm 0{,}462$ `[5,774]`** | **$6{,}420 \pm 0{,}380$ `[6,375]`** | **$2{,}811 \pm 0{,}131$ `[2,783]`** | **$8{,}884 \pm 0{,}509$ `[8,924]`** | **26.811** | **$13 \le 14$** |
 
 *Bộ nhớ ước tính của cấu trúc đống tại $N = 10.000$ trên hệ thống 64-bit:* Đống nhị phân khoảng `200 KB` (20 byte/phần tử trong mảng liên tiếp), **đống nhị thức khoảng `480 KB`** (48 byte/nút gồm cả con trỏ `node_ptr`), đống Fibonacci khoảng `640 KB` (64 byte/nút). Lưu ý rằng các cấu trúc dùng con trỏ động (`new`) trong thực tế sẽ tiêu tốn thêm một phần dung lượng quản lý của bộ cấp phát bộ nhớ trên mỗi nút so với mảng liên tiếp của đống nhị phân.
 
@@ -94,12 +105,12 @@ Trước khi tiến hành đo thời gian chạy, chương trình được kiể
 **Hình 2.** Đối chứng thực nghiệm với lý thuyết: (a) thời gian trung vị theo $(|V|+|E|)\lg_2|V|$; (b) tỉ số chuẩn hóa $c(N)$
 
 **Đối chứng kết quả thực nghiệm với phân tích lý thuyết (Hình 1 và Hình 2):**
-1. **Độ phù hợp chặt chẽ với công thức lý thuyết:** Khi biểu diễn thời gian thực thi trung vị $T(N)$ của thuật toán `Prim + Đống nhị thức` theo hàm độ phức tạp lý thuyết $f(|V|, |E|) = (|V| + |E|)\lg_2 |V|$ (Hình 2a), đường hồi quy tuyến tính đạt hệ số xác định **$R^2 = 0{,}98363$** với độ dốc `8,32 ns` cho mỗi đơn vị thao tác lý thuyết.
-2. **Hội tụ của tỉ số chuẩn hóa $c(N) = T(N) / ((|V| + |E|)\lg_2 |V|)$:** Từ $N = 500$ đến $N = 10.000$ (Hình 2b), tỉ số $c(N)$ dao động ổn định quanh một hằng số nhỏ **$c \approx 7{,}26 \pm 1{,}15\text{ ns}$**. Điều này xác nhận thời gian chạy thực tế tăng đúng theo quy luật **$\Theta((|V| + |E|)\lg |V|)$** — và trên mạng drone ba chiều thưa là **$\Theta(|V|\lg |V|)$**.
+1. **Độ phù hợp chặt chẽ với công thức lý thuyết:** Khi biểu diễn thời gian thực thi trung vị $T(N)$ của thuật toán `Prim + Đống nhị thức` theo hàm độ phức tạp lý thuyết $f(|V|, |E|) = (|V| + |E|)\lg_2 |V|$ (Hình 2a), đường hồi quy tuyến tính đạt hệ số xác định **$R^2 = 0{,}98648$** với độ dốc `7,34 ns` cho mỗi đơn vị thao tác lý thuyết.
+2. **Tỉ số chuẩn hóa $c(N) = T(N) / ((|V| + |E|)\lg_2 |V|)$ bị chặn trong một khoảng hẹp:** Từ $N = 500$ đến $N = 10.000$ (Hình 2b), khối lượng lý thuyết $(|V|+|E|)\lg_2|V|$ tăng khoảng `29 lần` trong khi $c(N)$ chỉ nằm trong khoảng `5,0–7,8 ns`, trung bình **$c \approx 6{,}17 \pm 0{,}92\text{ ns}$**. Tỉ số này còn tăng dần theo $N$, nhưng số phép so sánh khóa chia cho cùng khối lượng đó gần như không đổi (`0,28–0,32`). Như vậy số thao tác tăng đúng theo lý thuyết, còn thời gian cho mỗi thao tác tăng, nhiều khả năng vì các nút nằm rải rác trong bộ nhớ nên bộ nhớ đệm kém hiệu quả hơn khi đống lớn dần. Kết quả phù hợp với cận **$O((|V| + |E|)\lg |V|)$** — trên mạng drone ba chiều thưa là **$O(|V|\lg |V|)$**.
 3. **So sánh hằng số thực tế giữa ba loại đống trong thuật toán Prim:**
-   - **Đống nhị phân nhanh hơn đống nhị thức khoảng $1{,}9\times$** tại $N = 10.000$ (`3,36 ms` so với `6,48 ms`), dù thực hiện nhiều phép so sánh khóa hơn (`342.591` so với `238.539`) và dù cùng bậc tiệm cận $O((|V|+|E|)\lg|V|)$. Nguyên nhân nằm ở đặc điểm kiến trúc phần cứng: đống nhị phân lưu trong mảng liên tiếp nên tận dụng rất tốt bộ nhớ đệm của bộ xử lý, còn đống nhị thức phải truy cập gián tiếp qua các con trỏ cha–con–anh em và cấp phát từng nút riêng lẻ.
-   - **Đống Fibonacci chậm nhất trên đồ thị thưa (`11,36 ms`)** dù thực hiện ít phép so sánh nhất (`148.300` so với `238.539` của đống nhị thức và `342.591` của đống nhị phân). Điều này phản ánh đúng hằng số phụ khá lớn của thao tác quản lý danh sách liên kết vòng kép và cắt tầng.
-   - **Đáp ứng yêu cầu thời gian thực:** Với `10.000` drone, `Prim + Đống nhị thức` chỉ tốn **`~6,5 ms`**, dư sức đáp ứng yêu cầu điều khiển nhanh trong thực tế (nhỏ hơn ngưỡng $50\text{ ms}$ hơn 7 lần).
+   - **Đống nhị phân nhanh hơn đống nhị thức khoảng $2{,}1\times$** tại $N = 10.000$ (`2,81 ms` so với `5,87 ms`), dù thực hiện nhiều phép so sánh khóa hơn (`342.591` so với `238.539`) và dù cùng bậc tiệm cận $O((|V|+|E|)\lg|V|)$. Nguyên nhân nằm ở đặc điểm kiến trúc phần cứng: đống nhị phân lưu trong mảng liên tiếp nên tận dụng rất tốt bộ nhớ đệm của bộ xử lý, còn đống nhị thức phải truy cập gián tiếp qua các con trỏ cha–con–anh em và cấp phát từng nút riêng lẻ.
+   - **Đống Fibonacci chậm nhất trên đồ thị thưa (`8,88 ms`)** dù thực hiện ít phép so sánh nhất (`148.300` so với `238.539` của đống nhị thức và `342.591` của đống nhị phân). Điều này phản ánh đúng hằng số phụ khá lớn của thao tác quản lý danh sách liên kết vòng kép và cắt tầng.
+   - **Đáp ứng yêu cầu thời gian thực:** Với `10.000` drone, `Prim + Đống nhị thức` chỉ tốn **`~5,9 ms`**, dư sức đáp ứng yêu cầu điều khiển nhanh trong thực tế (nhỏ hơn ngưỡng $50\text{ ms}$ hơn 8 lần).
 
 ---
 
@@ -111,18 +122,18 @@ Cố định số lượng drone $N = 1.000$, tăng dần mật độ cạnh t�
 
 | Mật độ | $\|E\|$ | `DECREASE-KEY` | Đống nhị thức (ms / so sánh) | Đống nhị phân (ms / so sánh) | Đống Fibonacci (ms / so sánh) |
 |---:|---:|---:|---:|---:|---:|
-| 2% | 10.890 | 3.265 | $0{,}64 \pm 0{,}15$ / `18.070` | $0{,}28 \pm 0{,}04$ / `25.933` | $1{,}01 \pm 0{,}11$ / `17.383` |
-| 5% | 25.895 | 4.772 | $0{,}57 \pm 0{,}02$ / `20.206` | $0{,}40 \pm 0{,}02$ / `28.341` | $1{,}16 \pm 0{,}21$ / `21.149` |
-| 15% | 75.905 | 7.821 | $1{,}21 \pm 0{,}12$ / `23.572` | $1{,}04 \pm 0{,}14$ / `31.667` | $2{,}02 \pm 0{,}40$ / `27.699` |
-| 30% | 150.181 | 10.994 | $1{,}98 \pm 0{,}34$ / `27.057` | $1{,}60 \pm 0{,}18$ / `35.539` | $2{,}99 \pm 0{,}38$ / `33.946` |
-| 50% | 250.069 | 13.567 | $3{,}07 \pm 0{,}36$ / `29.798` | $2{,}83 \pm 0{,}29$ / `38.298` | $3{,}94 \pm 0{,}36$ / `39.256` |
-| **80%** | **399.694** | **17.808** | **$4{,}62 \pm 0{,}32$ / `34.088`** | **$4{,}27 \pm 0{,}38$ / `42.385`** | **$5{,}89 \pm 2{,}00$ / `47.409`** |
+| 2% | 10.890 | 3.265 | $0{,}44 \pm 0{,}04$ / `18.070` | $0{,}28 \pm 0{,}01$ / `25.933` | $0{,}95 \pm 0{,}07$ / `17.383` |
+| 5% | 25.895 | 4.772 | $0{,}58 \pm 0{,}02$ / `20.206` | $0{,}43 \pm 0{,}01$ / `28.341` | $1{,}15 \pm 0{,}10$ / `21.149` |
+| 15% | 75.905 | 7.821 | $1{,}03 \pm 0{,}06$ / `23.572` | $0{,}94 \pm 0{,}05$ / `31.667` | $1{,}59 \pm 0{,}09$ / `27.699` |
+| 30% | 150.181 | 10.994 | $1{,}75 \pm 0{,}04$ / `27.057` | $1{,}58 \pm 0{,}09$ / `35.539` | $2{,}17 \pm 0{,}07$ / `33.946` |
+| 50% | 250.069 | 13.567 | $2{,}50 \pm 0{,}06$ / `29.798` | $2{,}38 \pm 0{,}08$ / `38.298` | $3{,}32 \pm 0{,}28$ / `39.256` |
+| **80%** | **399.694** | **17.808** | **$3{,}83 \pm 0{,}24$ / `34.088`** | **$3{,}49 \pm 0{,}18$ / `42.385`** | **$4{,}96 \pm 1{,}91$ / `47.409`** |
 
 ![Ảnh hưởng của mật độ đồ thị lên thuật toán Prim](../results/charts/fig3_density_impact.png)
 
 **Hình 3.** Ảnh hưởng của mật độ cạnh lên thời gian chạy Prim ($N = 1.000$)
 
-*Nhận xét (Hình 3):* Khi mật độ đồ thị tăng gấp 40 lần (`2% → 80%`), số lệnh `DECREASE-KEY` chỉ tăng hơn 5 lần (`3.265 → 17.808`). Số phép so sánh của đống Fibonacci tăng từ `17.383` lên `47.409`, tức khoảng `2,1` phép cho mỗi lệnh `DECREASE-KEY` tăng thêm — một hằng số nhỏ, phù hợp với chi phí giảm khóa khấu hao $O(1)$. Tuy vậy, ưu thế tiệm cận của đống Fibonacci trên đồ thị dày **chưa thể hiện ở thời gian chạy**: tại mật độ `80%` nó vẫn chậm hơn (`5,89 ms` so với `4,62 ms` của đống nhị thức và `4,27 ms` của đống nhị phân). Lý do là số lệnh `DECREASE-KEY` thực tế chỉ bằng `4,5%` của $|E|$, thấp hơn nhiều so với cận trên $|E|$ dùng trong phân tích trường hợp xấu nhất, và mỗi khóa thường chỉ nổi lên rất ít mức; khi đó phần lớn thời gian là duyệt danh sách kề, giống nhau ở cả ba phiên bản. Từ mật độ `15%` trở lên, thời gian của đống nhị thức và đống nhị phân khá sát nhau.
+*Nhận xét (Hình 3):* Khi mật độ đồ thị tăng gấp 40 lần (`2% → 80%`), số lệnh `DECREASE-KEY` chỉ tăng hơn 5 lần (`3.265 → 17.808`). Số phép so sánh của đống Fibonacci tăng từ `17.383` lên `47.409`, tức khoảng `2,1` phép cho mỗi lệnh `DECREASE-KEY` tăng thêm — một hằng số nhỏ, phù hợp với chi phí giảm khóa khấu hao $O(1)$. Tuy vậy, ưu thế tiệm cận của đống Fibonacci trên đồ thị dày **chưa thể hiện ở thời gian chạy**: tại mật độ `80%` nó vẫn chậm hơn (`4,96 ms` so với `3,83 ms` của đống nhị thức và `3,49 ms` của đống nhị phân). Lý do là số lệnh `DECREASE-KEY` thực tế chỉ bằng `4,5%` của $|E|$, thấp hơn nhiều so với cận trên $|E|$ dùng trong phân tích trường hợp xấu nhất, và mỗi khóa thường chỉ nổi lên rất ít mức; khi đó phần lớn thời gian là duyệt danh sách kề, giống nhau ở cả ba phiên bản. Từ mật độ `15%` trở lên, thời gian của đống nhị thức và đống nhị phân khá sát nhau.
 
 ---
 
@@ -135,12 +146,12 @@ Gộp tuần tự $K$ cụm đống (mỗi cụm 50 phần tử) vào một đ�
 
 | Tổng phần tử | Số cụm ($K$) | Số lần `UNION` | Đống nhị thức (ms) | Đống nhị phân (ms) | Mức tăng tốc | So sánh (Nhị thức) | So sánh (Nhị phân) |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1.000 | 20 | 19 | $0{,}00101 \pm 0{,}00034$ | $0{,}028 \pm 0{,}004$ | 28,1× | 54 | 11.200 |
-| 2.000 | 40 | 39 | $0{,}00254 \pm 0{,}00090$ | $0{,}094 \pm 0{,}015$ | 37,2× | 114 | 42.588 |
-| 5.000 | 100 | 99 | $0{,}01099 \pm 0{,}00738$ | $0{,}284 \pm 0{,}011$ | 25,9× | 295 | 256.703 |
-| 10.000 | 200 | 199 | $0{,}01262 \pm 0{,}00465$ | $1{,}229 \pm 0{,}390$ | 97,4× | 595 | 1.014.282 |
-| 20.000 | 400 | 399 | $0{,}04072 \pm 0{,}02011$ | $4{,}661 \pm 0{,}605$ | 114,5× | 1.195 | 4.028.201 |
-| **40.000** | **800** | **799** | **$0{,}20367 \pm 0{,}04531$** | **$18{,}936 \pm 2{,}111$** | **93,0×** | **2.395** | **16.056.666** |
+| 1.000 | 20 | 19 | $0{,}00063 \pm 0{,}00032$ | $0{,}027 \pm 0{,}010$ | 42,7× | 54 | 11.200 |
+| 2.000 | 40 | 39 | $0{,}00160 \pm 0{,}00040$ | $0{,}108 \pm 0{,}036$ | 67,4× | 114 | 42.588 |
+| 5.000 | 100 | 99 | $0{,}00361 \pm 0{,}00148$ | $0{,}427 \pm 0{,}058$ | 118,3× | 295 | 256.703 |
+| 10.000 | 200 | 199 | $0{,}01071 \pm 0{,}00335$ | $1{,}668 \pm 0{,}089$ | 155,7× | 595 | 1.014.282 |
+| 20.000 | 400 | 399 | $0{,}03440 \pm 0{,}00585$ | $6{,}478 \pm 0{,}248$ | 188,3× | 1.195 | 4.028.201 |
+| **40.000** | **800** | **799** | **$0{,}11687 \pm 0{,}01523$** | **$24{,}131 \pm 0{,}898$** | **206,5×** | **2.395** | **16.056.666** |
 
 #### 3B. Thuật toán hợp nhất nhiều đống cạnh (`MST-MERGEABLE-HEAP`) trên đàn 6 nhóm drone
 Khảo sát đầy đủ 6 kích thước đàn từ `200` đến `4.000` drone chia thành 6 nhóm cất cánh riêng biệt:
@@ -149,20 +160,20 @@ Khảo sát đầy đủ 6 kích thước đàn từ `200` đến `4.000` drone 
 
 | $N$ (6 nhóm) | $\|E\|$ | Đống nhị thức (ms / so sánh) | Đống nhị phân (ms / so sánh) | Tỉ lệ giảm số phép so sánh |
 |---:|---:|---:|---:|---:|
-| 200 | 2.654 | $0{,}99 \pm 0{,}10$ / `31.916` | $0{,}93 \pm 0{,}20$ / `100.884` | 3,16× |
-| 500 | 8.574 | $4{,}04 \pm 0{,}56$ / `140.833` | $4{,}74 \pm 1{,}66$ / `444.313` | 3,15× |
-| 1.000 | 18.482 | $7{,}63 \pm 0{,}85$ / `197.988` | $7{,}45 \pm 1{,}28$ / `888.793` | 4,49× |
-| 1.500 | 28.437 | $11{,}63 \pm 1{,}45$ / `299.434` | $11{,}03 \pm 2{,}27$ / `1.508.035` | 5,04× |
-| 2.500 | 48.348 | $22{,}77 \pm 4{,}52$ / `560.176` | $17{,}72 \pm 1{,}48$ / `2.736.871` | 4,89× |
-| **4.000** | **78.360** | **$50{,}77 \pm 2{,}07$ / `1.166.913`** | **$37{,}28 \pm 3{,}19$ / `5.766.719`** | **4,94×** |
+| 200 | 2.654 | $0{,}90 \pm 0{,}06$ / `31.916` | $0{,}84 \pm 0{,}09$ / `100.884` | 3,16× |
+| 500 | 8.574 | $3{,}82 \pm 0{,}56$ / `140.833` | $3{,}20 \pm 0{,}22$ / `444.313` | 3,15× |
+| 1.000 | 18.482 | $6{,}13 \pm 0{,}77$ / `197.988` | $6{,}59 \pm 0{,}34$ / `888.793` | 4,49× |
+| 1.500 | 28.437 | $9{,}25 \pm 1{,}42$ / `299.434` | $12{,}81 \pm 3{,}20$ / `1.508.035` | 5,04× |
+| 2.500 | 48.348 | $17{,}32 \pm 0{,}81$ / `560.176` | $17{,}78 \pm 1{,}00$ / `2.736.871` | 4,89× |
+| **4.000** | **78.360** | **$40{,}21 \pm 1{,}60$ / `1.166.913`** | **$35{,}16 \pm 1{,}61$ / `5.766.719`** | **4,94×** |
 
 ![Ưu thế của phép hợp nhất trên đống nhị thức so với đống nhị phân](../results/charts/fig4_union_advantage.png)
 
 **Hình 4.** (a) Hợp nhất liên tiếp các cụm đống; (b) thuật toán hợp nhất nhiều đống cạnh trên đàn đa cụm
 
 **Phân tích sâu hai kết quả đối lập thú vị trên Hình 4:**
-- **Ở Thí nghiệm 3A (Hình 4a):** Khi hợp nhất liên tiếp từng cụm nhỏ vào một đống tổng đang phình to (tình huống tương ứng với việc gom dần từng nhóm drone về đội hình trung tâm), đống nhị phân phải dựng lại toàn bộ mảng ở mỗi bước nên tổng chi phí tăng theo dạng **bậc hai $\Theta(K^2)$** (vọt lên `18,94 ms` và hơn `16 triệu` phép so sánh). Ngược lại, **đống nhị thức chạy gần như sát trục hoành ở `0,20 ms` (`2.395` phép so sánh) — nhanh gấp `93,0 lần` và ít hơn `6.704 lần` số phép so sánh**, minh chứng trọn vẹn độ phức tạp $O(\lg n)$ của phép `UNION`.
-- **Ở Thí nghiệm 3B (Hình 4b):** Dù đống nhị thức luôn thực hiện **ít phép so sánh khóa hơn từ `3,2` đến `5,0 lần`** (`1,17 triệu` so với `5,77 triệu` tại $N = 4.000$), thời gian chạy của hai loại đống chỉ ngang nhau trong phạm vi sai số đo khi $N \le 1.500$, và từ $N = 2.500$ đống nhị phân lại nhanh hơn (`37,28 ms` so với `50,77 ms` tại $N = 4.000$, mức mà đống nhị thức đã vượt nhẹ ngưỡng $50\text{ ms}$ đặt ra ở mục 1.4). Hiện tượng này đến từ hai nguyên nhân rõ ràng:
+- **Ở Thí nghiệm 3A (Hình 4a):** Khi hợp nhất liên tiếp từng cụm nhỏ vào một đống tổng đang phình to (tình huống tương ứng với việc gom dần từng nhóm drone về đội hình trung tâm), đống nhị phân phải dựng lại toàn bộ mảng ở mỗi bước nên tổng chi phí tăng theo dạng **bậc hai $\Theta(K^2)$** (vọt lên `24,13 ms` và hơn `16 triệu` phép so sánh). Ngược lại, **đống nhị thức chạy gần như sát trục hoành ở `0,12 ms` (`2.395` phép so sánh) — nhanh gấp `206,5 lần` và ít hơn `6.704 lần` số phép so sánh**, minh chứng trọn vẹn độ phức tạp $O(\lg n)$ của phép `UNION`.
+- **Ở Thí nghiệm 3B (Hình 4b):** Dù đống nhị thức luôn thực hiện **ít phép so sánh khóa hơn từ `3,2` đến `5,0 lần`** (`1,17 triệu` so với `5,77 triệu` tại $N = 4.000$), đống nhị thức vẫn không nhanh hơn về thời gian: hai loại đống xấp xỉ nhau trong phạm vi sai số đo khi $N$ từ $1.000$ đến $2.500$, còn tại $N = 4.000$ đống nhị phân nhanh hơn (`35,16 ms` so với `40,21 ms`). Cả hai đều nằm dưới ngưỡng $50\text{ ms}$ đặt ra ở mục 1.4. Hiện tượng này đến từ hai nguyên nhân rõ ràng:
   1. *Thứ tự chọn thành phần hợp nhất:* Chương trình điều phối các tập đỉnh bằng hàng đợi vòng tròn (gộp cân bằng theo từng tầng kích thước gấp đôi), nên tổng kích thước mảng mà đống nhị phân phải xây lại qua $\lg |V|$ tầng chỉ là $O(|E|\lg |V|)$ thay vì rơi vào trường hợp xấu nhất $\Theta(|V|\cdot|E|)$ như ở Thí nghiệm 3A.
   2. *Chi phí cấp phát bộ nhớ động:* Thuật toán chèn $2|E| = 156.720$ cạnh vào các đống; với đống nhị thức, mỗi cạnh cần cấp phát và giải phóng một nút động riêng lẻ (tốn thời gian gọi bộ cấp phát và phân mảnh bộ nhớ), trong khi đống nhị phân chỉ dùng mảng liên tiếp.
 

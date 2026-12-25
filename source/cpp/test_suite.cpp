@@ -1,271 +1,212 @@
-#include <cassert>
+// BỘ KIỂM THỬ: chạy test_suite.exe, mọi dòng phải hiện [PASS].
+
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
-#include <limits>
 #include <map>
 #include <random>
 #include <string>
 #include <vector>
 
-#include "algorithms/mst_algorithms.hpp"
-#include "core/binary_heap.hpp"
-#include "core/binomial_heap.hpp"
-#include "core/fibonacci_heap.hpp"
-#include "graph/drone_swarm.hpp"
+#include "algorithms.h"
+#include "build_graph.h"
+#include "formations.h"
+#include "binomial_heap.h"
+#include "min_cached_heap.h"
+#include "disjoint_set.h"
+#include "kruskal.h"
+#include "mergeable_mst.h"
+#include "prim.h"
+#include "repair.h"
 
-using namespace drone_mst;
-
-static void check(bool cond, const std::string& msg) {
-    if (!cond) {
-        std::cerr << "[FAIL] " << msg << "\n";
-        std::exit(1);
-    }
+void check(bool ok, const std::string& what) {
+    if (ok) return;
+    std::cout << "[FAIL] " << what << "\n";
+    std::exit(1);
 }
 
-// Test 1: Kiem tra bat bien BinomialHeap & MinCachedBinomialHeap qua 10.000 thao tac ngau nhien
-template <bool CacheMin>
-void test_binomial_heap_fuzz(const std::string& label) {
-    const int MAX_ID = 400;
-    std::vector<BinomialNode<int>*> pos(MAX_ID, nullptr);
-    IntPosMap pm(&pos);
-    BinomialHeap<int, IntPosMap, CacheMin> H(pm);
-    std::map<int, double> ref;  // Oracle kiem chung
+bool same(double a, double b) { return std::fabs(a - b) < 1e-6; }
 
-    std::mt19937 rng(CacheMin ? 2026 : 1978);
-    std::uniform_real_distribution<double> val_dist(1.0, 1000.0);
-    std::uniform_int_distribution<int> id_dist(0, MAX_ID - 1);
-    std::uniform_int_distribution<int> op_dist(0, 99);
+// ----- Kiểm tra một đống có đúng là đống nhị thức hợp lệ không -----
 
-    auto verify_all = [&](const std::string& where) {
-        std::string err;
-        bool ok = H.verify_invariants(&err);
-        check(ok, label + " invariant failed at " + where + ": " + err);
-        check(H.size() == ref.size(), label + " size mismatch at " + where);
-        for (const auto& kv : ref) {
-            BinomialNode<int>* nd = pos[kv.first];
-            check(nd != nullptr, label + " missing pos_map entry at " + where);
-            check(nd->value == kv.first, label + " pos_map value mismatch at " + where);
-            check(std::fabs(nd->key - kv.second) < 1e-9, label + " key mismatch at " + where);
-        }
-        if (!ref.empty()) {
-            double true_min = std::numeric_limits<double>::infinity();
-            for (const auto& kv : ref) true_min = std::min(true_min, kv.second);
-            check(std::fabs(H.minimum()->key - true_min) < 1e-9, label + " minimum() mismatch at " + where);
-        }
+// Cây gốc x phải là cây bậc k: có đúng k con, bậc lần lượt k-1, ..., 1, 0. Trả về số nút.
+int checkTree(const BinomialNode* x, int k) {
+    check(x->degree == k, "sai bac cua nut");
+    int nodes = 1;
+    int expected = k - 1;
+    for (const BinomialNode* c = x->child; c != nullptr; c = c->sibling) {
+        check(c->p == x, "con tro cha sai");
+        check(c->key >= x->key, "khoa cua con nho hon khoa cua cha");
+        check(expected >= 0, "thua con");
+        nodes += checkTree(c, expected);
+        expected--;
+    }
+    check(expected == -1, "thieu con");
+    return nodes;
+}
+
+void checkHeap(const BinomialHeap& H, int n) {
+    int total = 0, trees = 0, previous_degree = -1;
+    for (const BinomialNode* root = H.head; root != nullptr; root = root->sibling) {
+        check(root->p == nullptr, "goc khong duoc co cha");
+        check(root->degree > previous_degree, "bac cua cac goc phai tang dan");
+        previous_degree = root->degree;
+        int nodes = checkTree(root, root->degree);
+        check(nodes == 1 << root->degree, "cay B_k phai co 2^k nut");
+        total += nodes;
+        trees++;
+    }
+    check(total == n, "sai tong so phan tu");
+    if (n > 0) check(trees <= (int)std::log2(n) + 1, "qua nhieu cay");
+}
+
+// ----- 1. Thao tác ngẫu nhiên, đối chiếu với std::map -----
+template <class Heap>
+void testRandomOperations(const std::string& name, unsigned seed) {
+    const int max_id = 400;
+    Heap H(max_id);
+    std::map<int, double> expected;     // expected[id] = khóa đúng
+    std::mt19937 rng(seed);
+    std::uniform_real_distribution<double> random_key(1.0, 1000.0);
+
+    auto smallestKey = [&]() {
+        double best = INF;
+        for (const auto& pair : expected) best = std::min(best, pair.second);
+        return best;
     };
 
-    for (int step = 0; step < 6000; ++step) {
-        int op = op_dist(rng);
-        if (op < 40) {
-            // INSERT
-            int id = id_dist(rng);
-            if (ref.find(id) == ref.end()) {
-                double k = val_dist(rng);
-                H.insert(k, id);
-                ref[id] = k;
-            }
-        } else if (op < 70 && !ref.empty()) {
-            // DECREASE-KEY
-            int id = id_dist(rng);
-            auto it = ref.find(id);
-            if (it != ref.end()) {
-                double new_k = it->second * 0.5;
-                H.decrease_key(pos[id], new_k);
-                it->second = new_k;
-            }
-        } else if (op < 90 && !ref.empty()) {
-            // EXTRACT-MIN
-            double true_min = std::numeric_limits<double>::infinity();
-            for (const auto& kv : ref) true_min = std::min(true_min, kv.second);
-            auto popped = H.extract_min();
-            check(std::fabs(popped.first - true_min) < 1e-9, label + " extract_min key mismatch");
-            check(ref.count(popped.second) == 1, label + " extract_min returned absent id");
-            check(std::fabs(ref[popped.second] - popped.first) < 1e-9, label + " extract_min pair mismatch");
-            ref.erase(popped.second);
-            check(pos[popped.second] == nullptr, label + " pos_map not cleared on extract_min");
-        } else if (!ref.empty()) {
-            // DELETE
-            int id = id_dist(rng);
-            auto it = ref.find(id);
-            if (it != ref.end()) {
-                H.remove(pos[id]);
-                ref.erase(it);
-                check(pos[id] == nullptr, label + " pos_map not cleared on delete");
-            }
+    for (int step = 0; step < 6000; step++) {
+        int operation = rng() % 100;
+        int id = rng() % max_id;
+        bool exists = expected.count(id) > 0;
+
+        if (operation < 40 && !exists) {
+            double key = random_key(rng);
+            H.insert(key, id);
+            expected[id] = key;
+        } else if (operation >= 40 && operation < 70 && exists) {
+            expected[id] *= 0.5;
+            H.decreaseKey(id, expected[id]);
+        } else if (operation >= 70 && operation < 90 && !expected.empty()) {
+            Item min = H.extractMin();
+            check(min.key == smallestKey(), name + ": EXTRACT-MIN khong lay ra khoa nho nhat");
+            check(expected[min.id] == min.key, name + ": EXTRACT-MIN tra ve sai ma so");
+            expected.erase(min.id);
+        } else if (operation >= 90 && exists) {
+            H.remove(id);
+            expected.erase(id);
         }
+
         if (step % 25 == 0) {
-            verify_all("step " + std::to_string(step));
-        }
-    }
-
-    // Rut het phan tu con lai de kiem tra thu tu tang dan
-    double prev = -std::numeric_limits<double>::infinity();
-    while (!H.empty()) {
-        auto item = H.extract_min();
-        check(item.first >= prev - 1e-12, label + " non-monotonic extract_min");
-        prev = item.first;
-        ref.erase(item.second);
-    }
-    check(ref.empty(), label + " ref not empty after draining heap");
-    std::cout << "[PASS] " << label << " (6000 randomized insert/decrease_key/extract_min/delete ops)\n";
-}
-
-// Test 2: Kiem tra UNION giua 2 Binomial Heap doc lap
-void test_binomial_union() {
-    BinomialHeap<int> H1, H2;
-    std::vector<double> all_keys;
-    std::mt19937 rng(12345);
-    std::uniform_real_distribution<double> dist(0.0, 5000.0);
-    for (int i = 0; i < 500; ++i) {
-        double k = dist(rng);
-        H1.insert(k, i);
-        all_keys.push_back(k);
-    }
-    for (int i = 500; i < 1237; ++i) {
-        double k = dist(rng);
-        H2.insert(k, i);
-        all_keys.push_back(k);
-    }
-    H1.union_with(H2);
-    check(H2.empty(), "H2 should be empty after union_with");
-    check(H1.size() == 1237, "H1 size should be 1237 after union_with");
-    std::string err;
-    bool ok_union = H1.verify_invariants(&err);
-    check(ok_union, "H1 union invariant failed: " + err);
-
-    std::sort(all_keys.begin(), all_keys.end());
-    for (size_t i = 0; i < all_keys.size(); ++i) {
-        auto popped = H1.extract_min();
-        check(std::fabs(popped.first - all_keys[i]) < 1e-9, "Union sorted output mismatch");
-    }
-    std::cout << "[PASS] BinomialHeap::union_with (500 + 737 = 1237 elements)\n";
-}
-
-// Test 3: Doi chieu ket qua MST tren tat ca 6 thuat toan tren 40+ do thi
-void test_mst_cross_verification() {
-    auto verify_graph = [](const DroneGraph& g, const std::string& name) {
-        MSTResult r_binom = prim_binomial_heap<false>(g);
-        MSTResult r_cache = prim_binomial_heap<true>(g);
-        MSTResult r_bin   = prim_binary_heap(g);
-        MSTResult r_fib   = prim_fibonacci_heap(g);
-        MSTResult r_mb    = mst_mergeable_binomial_heap(g);
-        MSTResult r_ma    = mst_mergeable_binary_heap(g);
-        MSTResult r_krus  = kruskal_mst(g);
-
-        double gold = r_krus.total_weight;
-        auto check_match = [&](const MSTResult& r) {
-            check(r.mst_edges.size() == r_krus.mst_edges.size(),
-                  name + " edge count mismatch for " + r.algorithm);
-            check(std::fabs(r.total_weight - gold) < 1e-6,
-                  name + " weight mismatch for " + r.algorithm +
-                      " got=" + std::to_string(r.total_weight) + " gold=" + std::to_string(gold));
-            // Kiem tra khong chu trinh
-            DisjointSetUnion dsu(g.num_vertices());
-            for (const auto& e : r.mst_edges) {
-                check(dsu.unite(e.u, e.v), name + " cycle detected in " + r.algorithm);
+            checkHeap(H, (int)expected.size());
+            for (int i = 0; i < max_id; i++) {
+                bool should_exist = expected.count(i) > 0;
+                check((H.node_ptr[i] != nullptr) == should_exist, name + ": node_ptr sai");
+                if (should_exist) {
+                    check(H.node_ptr[i]->id == i && H.node_ptr[i]->key == expected[i], name + ": node_ptr tro nham nut");
+                }
             }
-        };
-
-        check_match(r_binom);
-        check_match(r_cache);
-        check_match(r_bin);
-        check_match(r_fib);
-        check_match(r_mb);
-        check_match(r_ma);
-    };
-
-    // 3a. Example 6 drones (vi du bao cao)
-    verify_graph(create_example6_graph(), "example6");
-
-    // 3b. Cac doi hinh 3D va 3 mo hinh trong so
-    std::vector<std::string> forms = {"sphere", "helix", "grid3d", "multi_cluster", "random3d"};
-    std::vector<WeightModel> wms = {WeightModel::Euclidean, WeightModel::RFPathLoss, WeightModel::EnergyBattery};
-    for (const auto& f : forms) {
-        for (WeightModel wm : wms) {
-            int n = 120;
-            auto drones = generate_formation(f, n, 42);
-            DroneGraph g = build_spatial_drone_graph(drones, suggested_radio_range(f, n), wm, 0, true, 20);
-            verify_graph(g, f + "_" + weight_model_name(wm));
+            if (!expected.empty()) check(H.minimum()->key == smallestKey(), name + ": MINIMUM sai");
         }
     }
-
-    // 3c. Do thi day ngau nhien
-    for (int trial = 0; trial < 10; ++trial) {
-        auto drones = generate_formation("random3d", 60, 100 + trial);
-        DroneGraph g = build_density_drone_graph(drones, 0.4, WeightModel::Euclidean, 200 + trial);
-        verify_graph(g, "dense_trial_" + std::to_string(trial));
-    }
-
-    std::cout << "[PASS] MST cross-verification across 7 algorithms on 26 diverse graphs (exact weight match < 1e-6)\n";
+    std::cout << "[PASS] " << name << ": 6000 thao tac ngau nhien\n";
 }
 
-// Test 4: Cac truong hop bien (N=1, N=2, do thi mat lien thong, fault recovery)
-void test_edge_cases() {
-    // N = 1
-    {
-        DroneGraph g;
-        g.drones = {{0, 0, 0, 10, 1.0, 0}};
-        g.reset_edges();
-        MSTResult r = prim_binomial_heap<false>(g);
-        check(r.mst_edges.empty() && r.is_connected && r.connected_vertices == 1, "N=1 failed");
+// ----- 2. UNION hai đống 500 và 737 phần tử -----
+void testUnion() {
+    BinomialHeap H1, H2;
+    std::vector<double> keys;
+    std::mt19937 rng(12345);
+    std::uniform_real_distribution<double> random_key(0.0, 5000.0);
+    for (int i = 0; i < 1237; i++) {
+        keys.push_back(random_key(rng));
+        (i < 500 ? H1 : H2).insert(keys[i], i);
     }
-    // Do thi mat lien thong (2 cum tach biet)
-    {
-        DroneGraph g;
-        g.drones = {
-            {0, 0, 0, 10, 1.0, 0}, {1, 5, 0, 10, 1.0, 0},
-            {2, 500, 0, 10, 1.0, 1}, {3, 505, 0, 10, 1.0, 1}
-        };
-        g.radio_range = 10.0;
-        g.reset_edges();
-        g.add_undirected_edge(0, 1, 5.0);
-        g.add_undirected_edge(2, 3, 5.0);
-        MSTResult r = prim_binomial_heap<false>(g);
-        check(!r.is_connected, "Disconnected graph should report is_connected=false");
-        check(r.connected_vertices == 2, "Root component should have 2 connected drones");
-        check(r.mst_edges.size() == 1 && std::fabs(r.total_weight - 5.0) < 1e-9, "Prim root-component MST weight should be 5.0");
-        MSTResult rm = mst_mergeable_binomial_heap(g);
-        check(!rm.is_connected, "Disconnected mergeable MST should report is_connected=false");
-        check(rm.mst_edges.size() == 2 && std::fabs(rm.total_weight - 10.0) < 1e-9, "Mergeable MSF weight should be 10.0");
-    }
-    // Fault recovery
-    {
-        auto drones = generate_formation("sphere", 200, 42);
-        DroneGraph g = build_spatial_drone_graph(drones, suggested_radio_range("sphere", 200), WeightModel::Euclidean, 0, true, 24);
-        MSTResult base = prim_binomial_heap<false>(g);
-        FaultRecoveryResult fr = simulate_fault_recovery(g, base, {5, 17, 42, 88, 120});
-        check(fr.recovered_vertices == 195, "All 195 surviving drones should reconnect");
-        check(fr.local_repair_weight >= fr.full_recompute_weight - 1e-6, "Local repair weight cannot beat optimal MST");
-    }
-    std::cout << "[PASS] Edge cases (N=1, disconnected MSF, dynamic fault recovery)\n";
+    H1.unite(H2);
+    check(H2.empty(), "sau UNION, dong thu hai phai rong");
+    checkHeap(H1, 1237);
+
+    std::sort(keys.begin(), keys.end());
+    for (double key : keys) check(H1.extractMin().key == key, "sau UNION, thu tu rut ra bi sai");
+    check(H1.empty(), "rut het ma dong chua rong");
+    std::cout << "[PASS] UNION: 500 + 737 phan tu\n";
 }
 
-// Test 5: Bo dem so sanh khoa va tap canh cua vi du 6 drone
-void test_counters_and_example() {
-    // Chi INSERT: moi phep LINK ung voi dung 1 phep so sanh khoa (N - so bit 1 cua N)
-    BinomialHeap<int> H;
-    for (int i = 0; i < 1000; ++i) H.insert(static_cast<double>((i * 7919) % 1000), i);
-    check(H.stats().num_links == 994, "1000 inserts should perform 994 links");
-    check(H.stats().num_comparisons == H.stats().num_links, "Key comparisons must exclude degree comparisons");
+// ----- 3. Bảy thuật toán phải cho cùng tổng trọng số trên 26 đồ thị -----
+void compareAlgorithms(const DroneGraph& g, const std::string& name) {
+    double correct = kruskal(g).total_weight;
+    for (std::string algorithm : {"prim_binomial", "prim_binomial_cached", "prim_binary", "prim_fibonacci",
+                                  "mst_mergeable_binomial", "mst_mergeable_binary"}) {
+        SpanningTree tree = run(algorithm, g);
+        check((int)tree.edges.size() == g.size() - 1, name + ", " + algorithm + ": sai so canh");
+        check(same(tree.total_weight, correct), name + ", " + algorithm + ": sai tong trong so");
+        DisjointSet groups(g.size());
+        for (const TreeEdge& e : tree.edges) check(groups.unite(e.u, e.v), name + ", " + algorithm + ": co vong");
+    }
+}
 
-    // Tap canh vi du = dung cac cap co khoang cach <= R_max
-    DroneGraph g = create_example6_graph();
-    size_t in_range = 0;
-    for (int i = 0; i < 6; ++i)
-        for (int j = i + 1; j < 6; ++j)
-            if (DroneGraph::euclidean_dist(g.drones[i], g.drones[j]) <= g.radio_range) in_range++;
-    check(in_range == g.num_edges, "Example6 edge set must equal all pairs within R_max");
-    std::cout << "[PASS] Key-comparison counter and example6 edge set\n";
+void testAlgorithms() {
+    compareAlgorithms(exampleGraph(), "vi du 6 drone");
+    for (std::string formation : {"sphere", "helix", "grid3d", "multi_cluster", "random3d"}) {
+        for (WeightModel model : {WeightModel::Euclidean, WeightModel::RFPathLoss, WeightModel::EnergyBattery}) {
+            DroneGraph g = buildGraph(makeFormation(formation, 120), suggestedRange(formation, 120), model, 20);
+            compareAlgorithms(g, formation + " " + nameOf(model));
+        }
+    }
+    for (int i = 0; i < 10; i++) {
+        compareAlgorithms(buildDenseGraph(makeFormation("random3d", 60, 100 + i), 0.4, 200 + i), "do thi day");
+    }
+    std::cout << "[PASS] 7 thuat toan cho cung ket qua tren 26 do thi\n";
+}
+
+// ----- 4. Các trường hợp biên -----
+void testEdgeCases() {
+    DroneGraph one({{0, 0, 0, 10}}, 10.0);
+    check(prim<BinomialHeap>(one).edges.empty(), "1 drone thi khong co canh nao");
+    check(measure(prim<BinomialHeap>(one), one).reached == 1, "1 drone thi dem duoc 1");
+
+    // Hai cặp drone cách xa nhau, không liên lạc được
+    DroneGraph two_pairs({{0, 0, 0, 10}, {1, 5, 0, 10}, {2, 500, 0, 10}, {3, 505, 0, 10}}, 10.0);
+    two_pairs.addEdge(0, 1);
+    two_pairs.addEdge(2, 3);
+    SpanningTree a = prim<BinomialHeap>(two_pairs);
+    check(a.edges.size() == 1 && same(a.total_weight, 5), "Prim chi noi phan co drone chi huy");
+    check(measure(a, two_pairs).reached == 2, "chi 2 drone nhan duoc lenh");
+    SpanningTree b = mergeableMST<BinomialHeap>(two_pairs);
+    check(b.edges.size() == 2 && same(b.total_weight, 10), "hop nhat dong canh phai cho rung gom 2 cay");
+
+    // Hỏng 5 trong 200 drone
+    DroneGraph g = buildGraph(makeFormation("sphere", 200), 26.0);
+    RepairResult r = repairTree(g, prim<BinomialHeap>(g), {5, 17, 42, 88, 120});
+    check(r.reconnected == 195, "195 drone con song phai noi lai duoc het");
+    check(same(r.repaired.total_weight, r.recomputed.total_weight), "cay khoi phuc phai toi uu");
+    std::cout << "[PASS] Truong hop bien: 1 drone, do thi roi, drone hong\n";
+}
+
+// ----- 5. Bộ đếm và ví dụ 6 drone -----
+void testCountersAndExample() {
+    BinomialHeap H;
+    for (int i = 0; i < 1000; i++) H.insert((i * 7919) % 1000, i);
+    check(H.count.links == 994, "chen 1000 phan tu can dung 994 phep LINK");   // 1000 - số bit 1 của 1000
+    check(H.count.comparisons == H.count.links, "moi phep LINK ung voi dung mot phep so sanh khoa");
+
+    DroneGraph g = exampleGraph();
+    check(g.num_edges == 11, "vi du 6 drone phai co 11 canh");
+    check(std::fabs(prim<BinomialHeap>(g).total_weight - 31.2094) < 1e-4, "vi du 6 drone phai co tong 31,2094");
+    std::vector<int> order;
+    primStepByStep(g, [&](const PrimStep& s, const BinomialHeap&) { order.push_back(s.u); });
+    check(order == std::vector<int>({-1, 0, 1, 4, 3, 2, 5}), "sai thu tu rut trong vi du 6 drone");
+    std::cout << "[PASS] Bo dem va vi du 6 drone\n";
 }
 
 int main() {
-    std::cout << "=== Running Drone Swarm Binomial Heap MST Test Suite ===\n";
-    test_binomial_heap_fuzz<false>("BinomialHeap (Standard Slide 9)");
-    test_binomial_heap_fuzz<true>("MinCachedBinomialHeap (O(1) MINIMUM)");
-    test_binomial_union();
-    test_mst_cross_verification();
-    test_edge_cases();
-    test_counters_and_example();
-    std::cout << "=== ALL TESTS PASSED SUCCESSFULLY ===\n";
+    testRandomOperations<BinomialHeap>("Dong nhi thuc", 1978);
+    testRandomOperations<MinCachedBinomialHeap>("Bien the luu goc nho nhat", 2026);
+    testUnion();
+    testAlgorithms();
+    testEdgeCases();
+    testCountersAndExample();
+    std::cout << "=== TAT CA DEU DAT ===\n";
     return 0;
 }

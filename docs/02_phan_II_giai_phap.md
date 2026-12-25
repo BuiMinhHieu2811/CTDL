@@ -78,7 +78,7 @@ Từ đó rút ra **Hệ quả:** Trong một cây nhị thức có $n$ nút, b�
 **Biểu diễn *Con trái – Anh em phải*:**
 Mỗi nút $x$ của đống nhị thức gồm các trường:
 - `key[x]`: khóa ưu tiên (trọng số cạnh).
-- `value[x]`: dữ liệu đi kèm (mã drone hoặc thông tin cạnh).
+- `id[x]`: dữ liệu đi kèm (mã drone hoặc thông tin cạnh).
 - `degree[x]`: bậc của nút (số con trực tiếp).
 - `p[x]`: con trỏ tới nút cha (`NIL` nếu $x$ là gốc).
 - `child[x]`: con trỏ tới nút con bên trái nhất của $x$ (`NIL` nếu $x$ là lá).
@@ -111,14 +111,13 @@ Cho đồ thị vô hướng liên thông $G = (V, E, w)$ với trọng số c�
 Mỗi nút trong chương trình C++ được khai báo đúng theo cấu trúc *con trái – anh em phải*:
 
 ```cpp
-template <typename T>
 struct BinomialNode {
-    double key;                // Khoa uu tien (trong so canh)
-    T value;                   // Ma drone hoac du lieu canh
-    int degree;                // Bac cua nut (so con truc tiep)
-    BinomialNode<T>* p;        // Con tro cha
-    BinomialNode<T>* child;    // Con tro con trai nhat
-    BinomialNode<T>* sibling;  // Con tro anh em ben phai
+    double key;                        // Khoa uu tien (trong so canh)
+    int id;                            // Ma drone hoac so thu tu canh
+    int degree = 0;                    // Bac cua nut (so con truc tiep)
+    BinomialNode* p = nullptr;         // Con tro cha
+    BinomialNode* child = nullptr;     // Con tro con trai nhat
+    BinomialNode* sibling = nullptr;   // Con tro anh em ben phai
 };
 ```
 
@@ -161,12 +160,12 @@ Các thao tác trên đống nhị thức $H$ gồm:
 
 8. **Giảm khóa — `BINOMIAL-HEAP-DECREASE-KEY(H, x, k)` ($\Theta(\lg n)$) và cơ chế đồng bộ `node_ptr`:**
    Gán `key[x] ← k`, sau đó lặp việc so sánh nút hiện tại `y` với cha `z = p[y]`; nếu `key[y] < key[z]` thì đổi chỗ hai nút để đưa khóa nhỏ lên trên (vì độ sâu tối đa của cây là $\lfloor \lg_2 n \rfloor$, vòng lặp chạy tối đa $\lfloor \lg_2 n \rfloor$ lần).
-   *Điểm cài đặt quan trọng:* Khi đổi chỗ khóa `key[y] ↔ key[z]` và mã drone `value[y] ↔ value[z]`, chương trình **phải cập nhật đồng thời mảng ánh xạ vị trí**:
+   *Điểm cài đặt quan trọng:* Khi đổi chỗ khóa `key[y] ↔ key[z]` và mã drone `id[y] ↔ id[z]`, chương trình **phải cập nhật đồng thời mảng ánh xạ vị trí**:
    ```cpp
    std::swap(y->key, z->key);
-   std::swap(y->value, z->value);
-   node_ptr[y->value] = y;
-   node_ptr[z->value] = z;
+   std::swap(y->id, z->id);
+   node_ptr[y->id] = y;
+   node_ptr[z->id] = z;
    ```
    Nhờ đó, mọi lệnh giảm khóa về sau luôn tìm đúng địa chỉ nút chứa drone tương ứng chỉ trong $O(1)$.
 
@@ -217,16 +216,10 @@ DRONE-SWARM-MST-PRIM(G = (V, E, w), r)
 Bên cạnh thuật toán Prim mở rộng từ một gốc duy nhất, khi bài toán yêu cầu kết nối dần các drone hoặc hợp nhất nhiều nhóm drone cất cánh độc lập, ta có thể khai thác trực tiếp phép toán thế mạnh **`BINOMIAL-HEAP-UNION`** thông qua cấu trúc mảng các đống cạnh:
 
 ```cpp
-struct BinomialEdge {
-    int u, v;                  // Hai dinh dau mut cua canh
-    double key;                // Trong so canh w(u, v)
-    int degree;                // So nut con
-    BinomialEdge* child;
-    BinomialEdge* sibling;
-    BinomialEdge* parent;
-};
-// Moi thanh phan lien thong Vi so huu mot dong canh Ei
-BinomialEdge* E[N];
+struct TreeEdge { int u, v; double weight; };   // Canh noi drone u voi drone v
+
+std::vector<BinomialHeap> E(n);   // E[i] = dong nhi thuc chua cac canh cua thanh phan i
+std::vector<TreeEdge> edge;       // Dong chi luu so thu tu id; edge[id] la canh that
 ```
 
 **Ý tưởng và mã giả thuật toán:**

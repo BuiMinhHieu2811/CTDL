@@ -50,7 +50,8 @@ def compute_hop_depths(n: int, root_id: int, edges: list[dict]) -> list[int]:
 
 
 def build_3d_swarm_figure(drones, mst_edges, root_id=0, color_mode="hop",
-                          extra_edges=None, failed_ids=None, title="Cây khung nhỏ nhất Đàn Drone 3D"):
+                          extra_edges=None, failed_ids=None, title="Cây khung nhỏ nhất Đàn Drone 3D",
+                          graph_edges=None, show_labels=False):
     n = len(drones)
     failed_set = set(failed_ids or [])
     depths = compute_hop_depths(n, root_id, mst_edges)
@@ -64,10 +65,44 @@ def build_3d_swarm_figure(drones, mst_edges, root_id=0, color_mode="hop",
         ez += [u["z"], v["z"], None]
 
     traces = []
+    # Các cạnh khả dụng chưa được chọn (vẽ mờ) và độ dài từng cạnh, dùng cho đồ thị nhỏ
+    if graph_edges:
+        chosen = {frozenset((e["u"], e["v"])) for e in mst_edges}
+        rest = [e for e in graph_edges if frozenset((e["u"], e["v"])) not in chosen]
+        gx, gy, gz = [], [], []
+        for e in rest:
+            u, v = drones[e["u"]], drones[e["v"]]
+            gx += [u["x"], v["x"], None]
+            gy += [u["y"], v["y"], None]
+            gz += [u["z"], v["z"], None]
+        traces.append(go.Scatter3d(
+            x=gx, y=gy, z=gz,
+            mode="lines",
+            line=dict(color="#64748b", width=2),
+            name=f"Cạnh chưa chọn ({len(rest)})",
+            hoverinfo="none",
+        ))
+        if len(graph_edges) <= 15:
+            # Đặt nhãn ở 40% chiều dài cạnh để hai đường chéo cắt nhau không đè nhãn
+            pts = [(drones[e["u"]], drones[e["v"]], e) for e in graph_edges]
+            traces.append(go.Scatter3d(
+                x=[u["x"] + 0.4 * (v["x"] - u["x"]) for u, v, _ in pts],
+                y=[u["y"] + 0.4 * (v["y"] - u["y"]) for u, v, _ in pts],
+                z=[u["z"] + 0.4 * (v["z"] - u["z"]) for u, v, _ in pts],
+                mode="text",
+                text=[f"{e['d']:.2f}" for _, _, e in pts],
+                textfont=dict(size=11, color=[
+                    "#7dd3fc" if frozenset((e["u"], e["v"])) in chosen else "#94a3b8" for _, _, e in pts
+                ]),
+                hoverinfo="none",
+                showlegend=False,
+            ))
+
     traces.append(go.Scatter3d(
         x=ex, y=ey, z=ez,
         mode="lines",
-        line=dict(color="rgba(56, 189, 248, 0.72)", width=2.2),
+        line=dict(color="#38bdf8", width=7) if graph_edges
+        else dict(color="rgba(56, 189, 248, 0.72)", width=2.2),
         name="Liên kết MST",
         hoverinfo="none",
     ))
@@ -142,6 +177,17 @@ def build_3d_swarm_figure(drones, mst_edges, root_id=0, color_mode="hop",
             text=[f"DRONE HỎNG #{d['id']}" for d in fd],
             hoverinfo="text",
             name=f"Drone sự cố ({len(fd)})",
+        ))
+
+    if show_labels:
+        traces.append(go.Scatter3d(
+            x=[d["x"] for d in drones], y=[d["y"] for d in drones], z=[d["z"] for d in drones],
+            mode="text",
+            text=[f"<b>D{d['id']}</b>" for d in drones],
+            textposition="top center",
+            textfont=dict(size=15, color="white"),
+            hoverinfo="none",
+            showlegend=False,
         ))
 
     fig = go.Figure(data=traces)
@@ -386,9 +432,19 @@ def main():
             ]
             fig_small = build_3d_swarm_figure(
                 tdata["drones"], partial_edges, root_id=tdata["root_id"],
-                color_mode="hop", title=f"Cây khung đang mở rộng (Bước {step_idx}/{len(trace)-1})"
+                color_mode="hop", title=f"Cây khung đang mở rộng (Bước {step_idx}/{len(trace)-1})",
+                graph_edges=tdata.get("graph_edges"), show_labels=True,
             )
-            fig_small.update_layout(height=440)
+            fig_small.update_layout(
+                height=480, uirevision="trace",  # giữ góc nhìn khi kéo sang bước khác
+                scene_camera=dict(eye=dict(x=0.2, y=-1.25, z=2.0)),
+            )
+            fig_small.update_traces(marker_showscale=False, selector=dict(mode="markers"))
+            st.caption(
+                f"{tdata['num_vertices']} drone, {tdata['num_edges']} cạnh khả dụng. "
+                f"Đã chọn {len(partial_edges)}/{tdata['num_vertices'] - 1} cạnh, "
+                f"tổng trọng số hiện tại = {sum(e['w'] for e in partial_edges):.3f}"
+            )
             st.plotly_chart(fig_small, use_container_width=True)
 
         with right_col:

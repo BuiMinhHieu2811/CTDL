@@ -1,48 +1,73 @@
-# Mã nguồn Chương trình: Drone Swarm MST với Binomial Heap
+# Mã nguồn: cây khung nhỏ nhất cho đàn drone bằng đống nhị thức
 
-Kiến trúc **Hybrid C++14 (Lõi thuật toán & Benchmark) + Python 3.12 (Phân tích & Demo 3D)**.
+## Đọc theo thứ tự này
 
-## Cấu trúc thư mục
+Mỗi phần gồm hai file: `.cpp` ghi nội dung các hàm, còn `.h` ghi khai báo (có những hàm nào) và nằm trong thư mục con `include/`.
+
+| Thứ tự | File | Nội dung |
+|---|---|---|
+| 1 | [`cpp/heap/binomial_heap.cpp`](cpp/heap/binomial_heap.cpp) | Đống nhị thức: `insert`, `unite`, `extractMin`, `decreaseKey`, `link`, `merge`, `uniteRoots` |
+| 2 | [`cpp/mst/prim.cpp`](cpp/mst/prim.cpp) | Thuật toán Prim, hàm `prim` |
+| 3 | [`cpp/graph/include/drone_graph.h`](cpp/graph/include/drone_graph.h) và [`.cpp`](cpp/graph/drone_graph.cpp) | Drone, đồ thị, cách tính trọng số cạnh, ví dụ 6 drone |
+| 4 | [`cpp/mst/mergeable_mst.cpp`](cpp/mst/mergeable_mst.cpp) | Hợp nhất nhiều đống cạnh bằng `UNION` |
+| 5 | [`cpp/mst/repair.cpp`](cpp/mst/repair.cpp) | Khôi phục khi drone hỏng |
+
+Các file còn lại chỉ để đối chứng (`binary_heap`, `fibonacci_heap`, `kruskal`), sinh dữ liệu (`formations`, `build_graph`), chạy thí nghiệm và xuất kết quả (`app/`).
+
+## Cây thư mục
 
 ```text
 source/
-├── build.ps1                          # Script biên dịch C++14 (g++ -O2)
-├── bin/                               # File thực thi sau khi biên dịch (drone_mst.exe, test_suite.exe)
-├── cpp/
-│   ├── core/
-│   │   ├── heap_stats.hpp             # Bộ đếm thao tác nội tại (links, unions, swaps, comparisons)
-│   │   ├── binomial_heap.hpp          # BinomialHeap chuẩn Slide 9 (LCRS) + MinCachedBinomialHeap
-│   │   ├── binary_heap.hpp            # Indexed Binary Min-Heap (O(lg n) decrease_key, Theta(n) union)
-│   │   ├── fibonacci_heap.hpp         # Fibonacci Heap đối chứng (Slide 2, 4, 39)
-│   │   └── dsu.hpp                    # Disjoint Set Union (phục vụ Slide 38 & kiểm chứng)
-│   ├── graph/
-│   │   └── drone_swarm.hpp            # Mô hình đàn drone 3D, 5 đội hình, 3D Spatial Grid, trọng số RF+Pin
-│   ├── algorithms/
-│   │   └── mst_algorithms.hpp         # Prim (4 biến thể), MST-Mergeable-Heap (Slide 38), Kruskal, Fault Recovery
-│   ├── main.cpp                       # Chương trình CLI chính (demo / trace / merge / fault / benchmark)
-│   └── test_suite.cpp                 # Bộ kiểm thử đơn vị & kiểm tra bất biến Binomial Heap
+├── build.ps1                   # Kịch bản biên dịch chương trình C++14 (-O2)
+├── bin/
+│   ├── drone_mst.exe           # Chương trình chính (ví dụ từng bước, mô phỏng, đo đạc)
+│   └── test_suite.exe          # Bộ kiểm thử tự động
+├── cpp/                        # File .cpp (nội dung); file .h (khai báo) nằm trong include/
+│   ├── heap/                   # CÁC CẤU TRÚC ĐỐNG
+│   │   ├── include/            # Các file .h của thư mục này
+│   │   ├── binomial_heap.cpp   # Đống nhị thức (cấu trúc dữ liệu chính)
+│   │   ├── min_cached_heap.cpp # Biến thể lưu gốc nhỏ nhất (mục 4.4)
+│   │   ├── binary_heap.cpp     # Đống nhị phân (đối chứng)
+│   │   ├── fibonacci_heap.cpp  # Đống Fibonacci (đối chứng)
+│   │   └── heap_common.cpp     # Bộ đếm số thao tác, dùng chung cho các đống
+│   ├── graph/                  # ĐỒ THỊ ĐÀN DRONE
+│   │   ├── include/            # Các file .h của thư mục này
+│   │   ├── drone_graph.cpp     # Drone, đồ thị, 3 hàm trọng số, ví dụ 6 drone
+│   │   ├── formations.cpp      # Sinh tọa độ cho 5 đội hình
+│   │   └── build_graph.cpp     # Dựng đồ thị từ tọa độ bằng cách chia lưới không gian
+│   ├── mst/                    # CÁC THUẬT TOÁN CÂY KHUNG
+│   │   ├── include/            # Các file .h của thư mục này
+│   │   ├── prim.cpp            # Prim, dùng được với cả 4 loại đống
+│   │   ├── mergeable_mst.cpp   # Hợp nhất nhiều đống cạnh (MST-MERGEABLE-HEAP)
+│   │   ├── kruskal.cpp         # Kruskal (đối chiếu kết quả)
+│   │   ├── repair.cpp          # Khôi phục khi drone hỏng (mục 4.3)
+│   │   ├── disjoint_set.cpp    # Tập rời nhau
+│   │   ├── spanning_tree.cpp   # Cây khung và các chỉ số của cây
+│   │   └── timer.cpp           # Đồng hồ đo thời gian
+│   ├── app/                    # Các thí nghiệm và xuất dữ liệu cho giao diện
+│   ├── main.cpp                # Chương trình chính
+│   └── test_suite.cpp          # Bộ kiểm thử
 └── python/
-    ├── requirements.txt               # Thư viện Python cho vẽ biểu đồ & Demo 3D
-    ├── analyze_benchmarks.py          # Tính hồi quy R^2, tỉ số chuẩn hóa c(N) & xuất 6 biểu đồ 300 DPI
-    └── app.py                         # Ứng dụng Demo 3D tương tác (Streamlit + Plotly)
+    ├── analyze_benchmarks.py   # Hồi quy tuyến tính, tỉ số chuẩn hóa và vẽ 6 biểu đồ
+    └── app.py                  # Giao diện trực quan ba chiều
 ```
 
-## Hướng dẫn biên dịch & chạy nhanh (Windows PowerShell)
+## Chạy chương trình
 
-### 1. Biên dịch C++ & Chạy Unit Tests
+Mở PowerShell tại thư mục gốc của dự án:
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File D:\ctdl\source\build.ps1
-D:\ctdl\source\bin\test_suite.exe
+powershell -ExecutionPolicy Bypass -File .\source\build.ps1      # biên dịch
+.\source\bin\drone_mst.exe                                      # ví dụ 6 drone, in từng bước
+.\source\bin\test_suite.exe                                     # kiểm thử, phải hiện toàn [PASS]
+.\source\bin\drone_mst.exe --mode benchmark --out .\results     # đo lại toàn bộ thí nghiệm
+.\.venv\Scripts\python.exe .\source\python\analyze_benchmarks.py .\results   # vẽ lại biểu đồ
+.\.venv\Scripts\python.exe -m streamlit run .\source\python\app.py           # mở giao diện
 ```
 
-### 2. Chạy toàn bộ bộ thực nghiệm Benchmark (xuất CSV vào `results/`)
-```powershell
-D:\ctdl\source\bin\drone_mst.exe --mode benchmark --out D:\ctdl\results
-```
+Nếu chưa có thư mục `.venv`:
 
-### 3. Vẽ biểu đồ phân tích 300 DPI & Chạy ứng dụng Demo 3D
 ```powershell
-pip install -r D:\ctdl\source\python\requirements.txt
-python D:\ctdl\source\python\analyze_benchmarks.py D:\ctdl\results
-streamlit run D:\ctdl\source\python\app.py
+python -m venv --system-site-packages .venv
+.\.venv\Scripts\python.exe -m pip install -r .\source\python\requirements.txt
 ```

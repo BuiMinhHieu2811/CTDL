@@ -8,7 +8,7 @@ Bài tập lớn môn **Cấu trúc dữ liệu và Thuật toán nâng cao** (B
 ## Cấu trúc thư mục
 
 - [`docs/`](./docs/00_muc_luc_va_gioi_thieu.md) — Báo cáo Markdown đầy đủ 4 phần (I. Bài toán, II. Giải pháp, III. Chương trình & đánh giá, IV. Tính sáng tạo).
-- [`source/`](./source/README.md) — Mã nguồn C++14 (`BinomialHeap`, `MinCachedBinomialHeap`, `IndexedBinaryHeap`, `FibonacciHeap`, `Prim`, `MST-Mergeable-Heap`, `Fault Recovery`), bộ unit test và ứng dụng Demo 3D Python.
+- [`source/`](./source/README.md) — Mã nguồn C++14 (`BinomialHeap`, `MinCachedBinomialHeap`, `BinaryHeap`, `FibonacciHeap`, `Prim`, `MST-Mergeable-Heap`, `Fault Recovery`), bộ unit test và ứng dụng Demo 3D Python.
 - [`results/`](./results/) — Dữ liệu thực nghiệm CSV, vết minh họa `example6_trace.json` và 6 biểu đồ 300 DPI trong `results/charts/`.
 - [`plan/`](./plan/00_tong_quan_ke_hoach.md) — Kế hoạch tổng thể và đề cương chi tiết.
 
@@ -17,10 +17,12 @@ Bài tập lớn môn **Cấu trúc dữ liệu và Thuật toán nâng cao** (B
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\source\build.ps1
 .\source\bin\test_suite.exe
+.\source\bin\drone_mst.exe                                 # vi du 6 drone, in tung buoc
 .\source\bin\drone_mst.exe --mode benchmark --out .\results
 .\source\bin\drone_mst.exe --mode battery --out .\results   # chi chay lai Bang 4.2 (khong do thoi gian)
 
-pip install -r .\source\python\requirements.txt
-python .\source\python\analyze_benchmarks.py .\results
-streamlit run .\source\python\app.py
+python -m venv --system-site-packages .venv
+.\.venv\Scripts\python.exe -m pip install -r .\source\python\requirements.txt
+.\.venv\Scripts\python.exe .\source\python\analyze_benchmarks.py .\results
+.\.venv\Scripts\python.exe -m streamlit run .\source\python\app.py
 ```

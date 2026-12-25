@@ -11,8 +11,8 @@ Trong bài toán tìm cây khung từ một drone gốc bằng thuật toán Pri
 Giải pháp vì vậy cài đặt đồng thời hai hướng tiếp cận trên cùng một cấu trúc đống: **Prim** để dựng cây truyền lệnh từ drone gốc, và **thuật toán hợp nhất nhiều đống cạnh (`MST-MERGEABLE-HEAP`)**, trong đó mỗi thành phần liên thông giữ các cạnh của mình trong một đống nhị thức riêng và hai đống được gộp trực tiếp bằng `BINOMIAL-HEAP-UNION` mỗi khi hai thành phần nối với nhau. Thuật toán thứ hai không cần drone gốc và trả về rừng khung nhỏ nhất khi đàn chưa liên thông, nên phù hợp với kịch bản nhiều nhóm drone bay hội tụ.
 
 Kết quả thực nghiệm ở Phần III cho thấy rõ cả ưu điểm lẫn giới hạn của hướng này:
-- **Riêng phép `UNION`:** khi gộp tuần tự `800` cụm (tổng `40.000` phần tử, Thí nghiệm 3A), đống nhị thức nhanh hơn đống nhị phân **`93,0 lần`** và giảm **`6.704 lần`** số phép so sánh khóa. Mức chênh này tính so với đống nhị phân dựng lại toàn bộ mảng ở mỗi bước; nếu đống nhị phân chèn từng phần tử của cụm nhỏ vào cụm lớn thì khoảng cách sẽ thu hẹp đáng kể.
-- **Toàn bộ thuật toán tìm cây khung (Thí nghiệm 3B):** đống nhị thức cần ít phép so sánh khóa hơn `3,2–5,0 lần` nhưng không nhanh hơn về thời gian; tại $N = 4.000$ đống nhị phân vẫn nhanh hơn (`37,28 ms` so với `50,77 ms`). Lợi thế về số phép so sánh chỉ chuyển thành lợi thế thời gian khi phép so sánh đắt hoặc khi phải gộp nhiều cụm nhỏ vào một đống lớn.
+- **Riêng phép `UNION`:** khi gộp tuần tự `800` cụm (tổng `40.000` phần tử, Thí nghiệm 3A), đống nhị thức nhanh hơn đống nhị phân **`206,5 lần`** và giảm **`6.704 lần`** số phép so sánh khóa. Mức chênh này tính so với đống nhị phân dựng lại toàn bộ mảng ở mỗi bước; nếu đống nhị phân chèn từng phần tử của cụm nhỏ vào cụm lớn thì khoảng cách thu hẹp còn khoảng `10–14 lần`.
+- **Toàn bộ thuật toán tìm cây khung (Thí nghiệm 3B):** đống nhị thức cần ít phép so sánh khóa hơn `3,2–5,0 lần` nhưng không nhanh hơn về thời gian; tại $N = 4.000$ đống nhị phân vẫn nhanh hơn (`35,16 ms` so với `40,21 ms`). Lợi thế về số phép so sánh chỉ chuyển thành lợi thế thời gian khi phép so sánh đắt hoặc khi phải gộp nhiều cụm nhỏ vào một đống lớn.
 - **Phạm vi cài đặt hiện tại:** thuật toán khởi đầu từ từng drone riêng lẻ; các nhóm cất cánh thể hiện qua vị trí hình học của drone chứ chưa được dùng để dựng sẵn cây khung và đống cạnh cho từng nhóm trước khi gộp.
 
 ---
@@ -88,10 +88,10 @@ Gọi $T$ là cây khung nhỏ nhất của đồ thị ban đầu $G$, $F$ là 
 
 | Tỉ lệ hỏng | Số drone hỏng | Thành phần tách | Cầu nối thêm mới | Khôi phục cục bộ (ms) | Chạy lại Prim (ms) | Mức tăng tốc | Sai lệch trọng số so với tối ưu |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 0,5% | 25 | 25 | 24 | **1,044** | 2,989 | **2,86×** | `0,000%` |
-| 1,0% | 50 | 51 | 50 | **1,449** | 3,269 | **2,26×** | `0,000%` |
-| 2,0% | 100 | 100 | 99 | **2,384** | 3,144 | **1,32×** | `0,000%` |
-| 5,0% | 250 | 242 | 241 | **3,098** | 3,282 | **1,06×** | `0,000%` |
+| 0,5% | 25 | 25 | 24 | **0,865** | 2,339 | **2,70×** | `0,000%` |
+| 1,0% | 50 | 51 | 50 | **1,323** | 2,510 | **1,90×** | `0,000%` |
+| 2,0% | 100 | 100 | 99 | **2,071** | 2,510 | **1,21×** | `0,000%` |
+| 5,0% | 250 | 242 | 241 | **2,310** | 2,511 | **1,09×** | `0,000%` |
 
 ![Hiệu quả mô hình trọng số kết hợp pin và khôi phục sự cố động](../results/charts/fig6_creativity_battery_fault.png)
 
@@ -99,15 +99,15 @@ Gọi $T$ là cây khung nhỏ nhất của đồ thị ban đầu $G$, $F$ là 
 
 *Phân tích thực nghiệm (Hình 6b):*
 - Sai lệch trọng số bằng **`0,000%`** ở mọi mức sự cố, khớp hoàn toàn với chứng minh lý thuyết ở trên.
-- Ở tỉ lệ hỏng nhỏ thường gặp ($0{,}5\% \text{–} 2\%$), khôi phục cục bộ **nhanh hơn từ `1,32×` đến `2,86×`** (tại $N = 2.000$, mức hỏng $0{,}5\%$ đạt tới **`3,42×`**).
-- Khi tỉ lệ hỏng tăng lên đến `5%`, lợi thế tốc độ thu hẹp dần (tại mức hỏng `5%`, khôi phục cục bộ đã chậm hơn chạy lại Prim: `0,502 ms` so với `0,481 ms` ở $N = 1.000$ và `1,524 ms` so với `1,032 ms` ở $N = 2.000$) vì bước lọc cạnh cầu phải duyệt qua danh sách cạnh của đồ thị (trong khi phép đo chạy lại Prim chỉ tính riêng thời gian chạy thuật toán trên đồ thị con còn sống). Từ đây có thể rút ra quy tắc vận hành hợp lý: với sự cố nhỏ ($\le 2\%$) dùng cơ chế khôi phục cục bộ; nếu hỏng diện rộng (từ khoảng $5\%$) nên tính lại cây khung mới toàn đàn.
+- Ở tỉ lệ hỏng nhỏ thường gặp ($0{,}5\% \text{–} 2\%$), khôi phục cục bộ **nhanh hơn từ `1,21×` đến `2,70×`** (tại $N = 2.000$, mức hỏng $0{,}5\%$ đạt tới **`3,5×`**).
+- Khi tỉ lệ hỏng tăng lên đến `5%`, lợi thế tốc độ gần như không còn (tỉ lệ chỉ còn `0,99×` ở $N = 1.000$, `1,05×` ở $N = 2.000$ và `1,09×` ở $N = 5.000$) vì bước lọc cạnh cầu phải duyệt qua danh sách cạnh của đồ thị (trong khi phép đo chạy lại Prim chỉ tính riêng thời gian chạy thuật toán trên đồ thị con còn sống). Từ đây có thể rút ra quy tắc vận hành hợp lý: với sự cố nhỏ ($\le 2\%$) dùng cơ chế khôi phục cục bộ; nếu hỏng diện rộng (từ khoảng $5\%$) thì hai cách tương đương, có thể tính lại cây khung mới toàn đàn.
 
 ---
 
 ## 4.4. Biến thể đống nhị thức lưu gốc nhỏ nhất và hệ thống trực quan hóa ba chiều
 
 1. **Biến thể đống nhị thức lưu sẵn con trỏ gốc nhỏ nhất (`MinCachedBinomialHeap`):**
-   Trong đống nhị thức chuẩn, thao tác xem phần tử nhỏ nhất `MINIMUM(H)` tốn $O(\lg n)$ vì phải duyệt toàn bộ danh sách gốc. Bằng cách lưu thêm một con trỏ `min_cache_` luôn cập nhật sau `INSERT`, `UNION`, `EXTRACT-MIN` và `DECREASE-KEY`, độ phức tạp của `MINIMUM(H)` giảm xuống **$O(1)$**. Kết quả ở Bảng 3.1 chỉ ra rõ sự đánh đổi: trong thuật toán Prim (chỉ gọi `EXTRACT-MIN`, không gọi `MINIMUM` độc lập), hai phiên bản có tốc độ gần tương đương (`6,86 ms` so với `6,48 ms` tại $N = 10.000$, biến thể lưu gốc nhỉnh hơn về chi phí vì phải cập nhật lại con trỏ sau mỗi lần `UNION`); biến thể lưu gốc nhỏ nhất đặc biệt hữu ích khi ứng dụng cần tra cứu phần tử ưu tiên cao nhất liên tục mà không lấy ra khỏi đống.
+   Trong đống nhị thức chuẩn, thao tác xem phần tử nhỏ nhất `MINIMUM(H)` tốn $O(\lg n)$ vì phải duyệt toàn bộ danh sách gốc. Bằng cách lưu thêm một con trỏ `min_node` luôn cập nhật sau `INSERT`, `UNION`, `EXTRACT-MIN` và `DECREASE-KEY`, độ phức tạp của `MINIMUM(H)` giảm xuống **$O(1)$**. Kết quả ở Bảng 3.1 chỉ ra rõ sự đánh đổi: trong thuật toán Prim (chỉ gọi `EXTRACT-MIN`, không gọi `MINIMUM` độc lập), biến thể lưu gốc chậm hơn một chút (`6,42 ms` so với `5,87 ms` tại $N = 10.000$), vì phải cập nhật con trỏ sau mỗi lần `UNION` mà không tận dụng được `MINIMUM` $O(1)$; biến thể lưu gốc nhỏ nhất đặc biệt hữu ích khi ứng dụng cần tra cứu phần tử ưu tiên cao nhất liên tục mà không lấy ra khỏi đống.
 
 2. **Ứng dụng mô phỏng ba chiều và quan sát rừng cây nhị thức theo từng bước:**
    Chương trình giao diện trực quan (`source/python/app.py`) chạy hoàn toàn độc lập trên máy tính cá nhân, cho phép xoay/phóng to đàn drone ba chiều theo 5 đội hình (cầu, xoắn ốc kép, lưới lập phương, đa cụm, ngẫu nhiên), tô màu theo số chặng chuyển tiếp, mức pin hoặc nhóm drone. Điểm trực quan nổi bật là chế độ **chạy từng bước**: khi kéo thanh trượt từng bước của thuật toán Prim, màn hình hiển thị song song cây khung đang mở rộng trong không gian ba chiều cùng với cấu trúc rừng các cây nhị thức $B_0, B_1, B_2, \dots$ thay đổi trực tiếp sau mỗi thao tác `EXTRACT-MIN` và `DECREASE-KEY`.
